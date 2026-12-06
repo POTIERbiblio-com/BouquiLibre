@@ -63,14 +63,36 @@
     chercher();
   }
 
-  /* ---------- filtre local d'un rayon ---------- */
-  const filtre = document.querySelector("[data-filtre-grille]");
-  if (filtre) {
-    const cartes = [...document.querySelectorAll("[data-grille] .carte-livre")].map((c) => [c, normaliser(c.textContent)]);
-    filtre.addEventListener("input", () => {
-      const m = normaliser(filtre.value);
-      cartes.forEach(([c, t]) => { c.hidden = m && !t.includes(m); });
-    });
+  /* ---------- rayon : recherche, tri, « à lire ici », affichage par paquets ---------- */
+  const grille = document.querySelector("[data-grille]");
+  if (grille) {
+    const filtre = document.querySelector("[data-filtre-grille]");
+    const tri = document.querySelector("[data-tri]");
+    const lisibleCase = document.querySelector("[data-lisible]");
+    const plus = document.querySelector("[data-plus]");
+    const compte = document.querySelector("[data-compte]");
+    const parPage = Number(grille.dataset.parPage) || 48;
+    const cartes = [...grille.querySelectorAll(".carte-livre")].map((c) => ({ c, t: normaliser(c.textContent) }));
+    let limite = parPage;
+    const afficher = () => {
+      const m = normaliser(filtre?.value || "");
+      const ordre = tri?.value || "pop";
+      const trie = [...cartes].sort((a, b) => ordre === "pop" ? b.c.dataset.pop - a.c.dataset.pop
+        : (a.c.dataset[ordre] || "").localeCompare(b.c.dataset[ordre] || ""));
+      let visibles = 0;
+      trie.forEach(({ c, t }) => {
+        const ok = (!m || t.includes(m)) && (!lisibleCase?.checked || c.hasAttribute("data-lisible"));
+        if (ok) visibles++;
+        c.hidden = !ok || visibles > limite;
+        grille.appendChild(c);
+      });
+      if (plus) plus.hidden = visibles <= limite;
+      if (compte) compte.textContent = (m || lisibleCase?.checked) ? `${visibles} livre${visibles > 1 ? "s" : ""} trouvé${visibles > 1 ? "s" : ""}` : "";
+    };
+    [filtre, tri, lisibleCase].forEach((el) => el?.addEventListener("input", () => { limite = parPage; afficher(); }));
+    plus?.addEventListener("click", () => { limite += parPage; afficher(); });
+    afficher();
+    document.querySelector(".voisin.actif")?.scrollIntoView({ inline: "center", block: "nearest" });
   }
 
   /* ---------- livre au hasard (accueil) ---------- */

@@ -64,6 +64,46 @@ GENRES = {
     },
 }
 
+# Illustration, pictogramme et accroche de chaque sous-genre (cartes en collage, comme Bouquinote)
+SOUS_GENRES = {
+    "Policier et mystère": ("visage-frisson.jpg", "empreinte.svg", "Qui a fait le coup ?"),
+    "Aventure": ("aventure-nocturne.jpg", "carte.svg", "Larguer les amarres."),
+    "Imaginaire et science-fiction": ("soucoupes-pastel.jpg", "orbite.svg", "Ailleurs, demain, autrement."),
+    "Roman historique": ("salon-suspendu.jpg", "sablier.svg", "Le passé raconté."),
+    "Roman d’amour": ("jardin-secret.jpg", "enveloppe.svg", "Cœurs battants."),
+    "Nouvelles": ("revue-ouverte.jpg", "feuille.svg", "Des histoires courtes."),
+    "Roman de mœurs": ("conversation-sur-canape.jpg", "portrait.svg", "La société au microscope."),
+    "Roman": ("livre-paysage.jpg", "livre.svg", "Les grands romans."),
+    "Fables": ("regard-curieux.jpg", "bulle.svg", "La morale de l’histoire."),
+    "Poésie lyrique": ("ampoule-etoiles.jpg", "constellation.svg", "Le chant de l’âme."),
+    "Poésie épique et chansons de geste": ("porte-du-jardin.jpg", "vitrail.svg", "Héros et épopées."),
+    "Chansons": ("appel-retro.jpg", "disque.svg", "À fredonner."),
+    "Poésie": ("lecture-dans-fauteuil.jpg", "spirale.svg", "Des vers pour tous."),
+    "Comédie": ("joie-retro.jpg", "rideau.svg", "Rire au théâtre."),
+    "Tragédie": ("visage-masque.jpg", "oeil.svg", "Destins funestes."),
+    "Drame": ("etonnement-retro.jpg", "bulle.svg", "Coups de théâtre."),
+    "Théâtre": ("cabine-rose.jpg", "rideau.svg", "Sur les planches."),
+    "Contes et légendes": ("tiroir-imaginaire.jpg", "cerfvolant.svg", "Il était une fois…"),
+    "Romans jeunesse": ("carnet-sur-roues.jpg", "fusee.svg", "Pour grandir en lisant."),
+    "Récits de voyage": ("train-fleuri.jpg", "carte.svg", "Carnets de route."),
+    "Explorations": ("tele-dans-jardin.jpg", "montagne.svg", "Terres inconnues."),
+    "Histoire": ("papier-magazine.jpg", "sablier.svg", "Ce qui s’est passé."),
+    "Philosophie": ("portrait-tasse.jpg", "question.svg", "Penser le monde."),
+    "Sciences et techniques": ("carnet-geant.jpg", "fiole.svg", "Comprendre comment ça marche."),
+    "Arts et musique": ("portrait-bulle.jpg", "pellicule.svg", "Le beau sous toutes ses formes."),
+    "Langue et littérature": ("lecteur-journal.jpg", "crayon.svg", "Les mots et les livres."),
+    "Droit et économie": ("ruban-magazine.jpg", "presse.svg", "Règles et richesses."),
+    "Savoirs": ("carnets-et-monde.jpg", "plan.svg", "Curiosités en tout genre."),
+    "Mémoires et biographies": ("portrait-tele.jpg", "portrait.svg", "Des vies racontées."),
+    "Correspondances": ("telephone-rose.jpg", "enveloppe.svg", "Lettres d’autrefois."),
+    "Essais et moralistes": ("a-l-ecoute.jpg", "bulle.svg", "Réfléchir sur l’humain."),
+    "Politique": ("chuchotement.jpg", "micro.svg", "Le pouvoir en débat."),
+    "Cuisine et vie pratique": ("amitie-illustration.jpg", "feuille.svg", "Recettes et savoir-vivre."),
+    "Vie et société": ("telephone-pastel.jpg", "maisons.svg", "La vie d’avant."),
+    "Textes religieux": ("porte-du-jardin.jpg", "bougie.svg", "Les textes sacrés."),
+    "Mystique et spiritualité": ("ampoule-etoiles.jpg", "constellation.svg", "Au-delà du visible."),
+}
+
 # (genre, sous-genre, motifs) – les motifs sont cherchés sans accents, en minuscules,
 # dans les vedettes matière + étagères + titre.
 REGLES = [

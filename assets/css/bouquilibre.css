@@ -203,3 +203,22 @@ input[type=search]:focus,select:focus{outline:3px solid var(--rose-vif);border-c
   .liseuse-texte header{page-break-after:always;text-align:center;padding-top:30vh}
   .liseuse-texte h2{page-break-before:always}
 }
+
+/* ---------- sous-genres illustrés ---------- */
+.carte-sous-genre .carte-genre-nom{font-size:1.7rem;white-space:normal;text-align:center;width:max-content;max-width:88%}
+.carte-sous-genre .carte-genre-sous{bottom:-14px}
+.tete-sous-genre{display:grid;grid-template-columns:1fr minmax(220px,380px);gap:2rem;align-items:center;padding:1rem clamp(.5rem,3vw,2.5rem) 1.5rem}
+.tete-sous-genre h1{font-family:"Barlow Condensed";font-weight:600;font-size:clamp(2.6rem,6vw,4.8rem);line-height:.95;letter-spacing:-.02em;margin:0}
+.tete-compte{font-weight:700;color:var(--gris);margin:.8rem 0 0}.tete-compte b{color:var(--prune);font-size:1.2rem}
+.tete-collage{position:relative;transform:rotate(2.5deg)}
+.tete-photo{width:100%;aspect-ratio:4/3;object-fit:cover;clip-path:polygon(3% 4%,97% 0,100% 94%,0 100%);box-shadow:var(--ombre-carte)}
+.tete-pastille{position:absolute;top:-18px;left:-14px;width:78px;height:78px;padding:14px;border-radius:50%;background:var(--rose-pale);border:3px solid #fff;box-shadow:0 4px 10px rgba(74,29,58,.2)}
+@media(max-width:700px){.tete-sous-genre{grid-template-columns:1fr}.tete-collage{max-width:220px;margin:0 auto}}
+.voisins{display:flex;gap:.8rem;overflow-x:auto;padding:.6rem .2rem 1rem;margin:0 0 1rem;scroll-snap-type:x proximity}
+.voisin{flex:0 0 auto;display:flex;align-items:center;gap:.55rem;padding:.35rem .9rem .35rem .35rem;border-radius:99px;background:#fff;text-decoration:none;color:var(--prune-fonce);font-weight:700;box-shadow:var(--ombre);border:1.5px solid var(--lilas-bord);scroll-snap-align:start}
+.voisin img{width:38px;height:38px;border-radius:50%;object-fit:cover}
+.voisin b{color:var(--prune-clair)}
+.voisin.actif{background:var(--prune);color:#fff;border-color:var(--prune)}.voisin.actif b{color:var(--rose-vif)}
+.outils-rayon{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;margin:0 0 1.2rem}
+.outils-rayon input[type=search]{flex:1 1 260px}
+.plus{text-align:center;margin:2rem 0}

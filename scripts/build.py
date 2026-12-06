@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from genres import GENRES, classer  # noqa: E402
+from genres import GENRES, SOUS_GENRES, classer  # noqa: E402
 
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 SITE_URL = CONFIG["site_url"].rstrip("/") + "/"
@@ -337,10 +337,10 @@ def page(chemin: str, titre: str, description: str, corps: str, *, actif: str = 
 """
 
 
-def carte_livre(l: dict, r: str) -> str:
+def carte_livre(l: dict, r: str, lisible: bool = False) -> str:
     auteur = ", ".join(l["auteurs"]) or "Anonyme"
     teinte = l["id"] % 6
-    return f"""<article class="carte-livre">
+    return f"""<article class="carte-livre" data-pop="{l['populaire']}" data-titre="{e(slug(l['titre'], 40))}" data-auteur="{e(slug(l['auteurs'][0].split(' ')[-1] if l['auteurs'] else 'zz', 30))}"{' data-lisible' if lisible else ''}>
   <a href="{r}livre/{l['slug']}.html" class="carte-lien">
     <div class="couverture teinte-{teinte}" data-titre="{e(l['titre_court'])}" data-auteur="{e(auteur)}">
       <img src="{e(l['couverture'])}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
@@ -500,6 +500,16 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
                          corps, classe="page-liseuse"))
 
     # ---------- genres et sous-genres
+    def carte_sous_genre(g: dict, sg: str, nb: int, r: str, i: int) -> str:
+        image, icone, accroche = SOUS_GENRES[sg]
+        return f"""<a class="carte-genre carte-sous-genre incl-{i % 3}" href="{r}genre/{g['slug']}/{slug(sg)}.html">
+  <span class="compteur">{nb} livre{"s" if nb > 1 else ""}</span>
+  <img class="carte-genre-photo" src="{r}assets/images/genres/{image}" alt="" loading="lazy">
+  <img class="carte-genre-icone" src="{r}assets/images/icones/{icone}" alt="">
+  <span class="carte-genre-nom">{e(sg)}</span>
+  <span class="carte-genre-sous">{e(accroche)}</span>
+</a>"""
+
     cartes_genres = []
     for gid, g in GENRES.items():
         sous = par_genre[gid]
@@ -507,41 +517,58 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
         if not total:
             continue
         r = "../"
-        blocs = []
-        for sg in g["sous_genres"]:
-            lst = sous.get(sg, [])
-            if not lst:
-                continue
-            blocs.append(f"""<section class="rayon">
-  <div class="rayon-tete"><h2 class="titre-rayon">{e(sg)}</h2><a class="voir-tout" href="{r}genre/{g['slug']}/{slug(sg)}.html">Voir les {len(lst)} livres ›</a></div>
-  <div class="grille-livres">{"".join(carte_livre(x, r) for x in lst[:8])}</div>
-</section>""")
-            # page sous-genre
+        presents = [sg for sg in g["sous_genres"] if sous.get(sg)]
+        for sg in presents:
+            lst = sous[sg]
+            image, icone, accroche = SOUS_GENRES[sg]
             r2 = "../../"
+            voisins = "".join(
+                f'<a class="voisin{" actif" if v == sg else ""}" href="{r2}genre/{g["slug"]}/{slug(v)}.html"'
+                f'{" aria-current=page" if v == sg else ""}><img src="{r2}assets/images/genres/{SOUS_GENRES[v][0]}" alt="" loading="lazy">'
+                f'<span>{e(v)}</span><b>{len(sous[v])}</b></a>' for v in presents)
+            nb_lisibles = sum(1 for x in lst if x["id"] in lisibles)
             corps_sg = f"""{fil(r2, ("Genres", "genres.html"), (g['nom'], f"genre/{g['slug']}.html"), (sg, None))}
-<header class="tete-genre petite"><div><p class="surtitre">{e(g['nom'])}</p><h1>{e(sg)}</h1><p class="accroche">{len(lst)} livre{'s' if len(lst) > 1 else ''} libre{'s' if len(lst) > 1 else ''} de droits, classés du plus lu au moins lu.</p></div></header>
-<div class="filtre-local"><input type="search" placeholder="Filtrer ce rayon…" aria-label="Filtrer ce rayon" data-filtre-grille></div>
-<div class="grille-livres" data-grille>{"".join(carte_livre(x, r2) for x in lst)}</div>"""
+<header class="tete-sous-genre">
+  <div class="tete-texte">
+    <p class="surtitre">{e(g['nom'])}</p>
+    <h1>{e(sg)}</h1>
+    <p class="accroche">{e(accroche)}</p>
+    <p class="tete-compte"><b>{len(lst)}</b> livre{'s' if len(lst) > 1 else ''} libre{'s' if len(lst) > 1 else ''} de droits{f" · <b>{nb_lisibles}</b> à lire ici" if nb_lisibles else ""}</p>
+  </div>
+  <div class="tete-collage" aria-hidden="true">
+    <img class="tete-photo" src="{r2}assets/images/genres/{image}" alt="">
+    <img class="tete-pastille" src="{r2}assets/images/icones/{icone}" alt="">
+  </div>
+</header>
+<nav class="voisins" aria-label="Autres rayons de {e(g['nom'])}">{voisins}</nav>
+<div class="outils-rayon">
+  <input type="search" placeholder="Chercher dans ce rayon…" aria-label="Chercher dans ce rayon" data-filtre-grille>
+  <select data-tri aria-label="Trier"><option value="pop">Les plus lus</option><option value="titre">Titre A → Z</option><option value="auteur">Auteur A → Z</option></select>
+  {'<label class="case"><input type="checkbox" data-lisible> À lire ici</label>' if nb_lisibles else ''}
+</div>
+<p class="resultat-nb" data-compte aria-live="polite"></p>
+<div class="grille-livres" data-grille data-par-page="48">{"".join(carte_livre(x, r2, x["id"] in lisibles) for x in lst)}</div>
+<div class="plus"><button class="bouton bouton-plein" data-plus hidden>Afficher plus de livres</button></div>"""
             site.ecrire(f"genre/{g['slug']}/{slug(sg)}.html",
                         page(f"genre/{g['slug']}/{slug(sg)}.html", f"{sg} : livres gratuits et libres de droits | Bouquilibre",
                              f"{len(lst)} livres « {sg.lower()} » en français à lire et télécharger gratuitement et légalement : classiques du domaine public.",
-                             corps_sg, actif="genres.html", jsonld=fil_jsonld(("Accueil", ""), ("Genres", "genres.html"), (g["nom"], f"genre/{g['slug']}.html"), (sg, f"genre/{g['slug']}/{slug(sg)}.html"))))
-        sous_liens = "".join(
-            f'<a class="puce" href="{r}genre/{g["slug"]}/{slug(sg)}.html">{e(sg)} <b>{len(sous[sg])}</b></a>'
-            for sg in g["sous_genres"] if sous.get(sg))
+                             corps_sg, actif="genres.html", classe="page-sous-genre",
+                             jsonld=fil_jsonld(("Accueil", ""), ("Genres", "genres.html"), (g["nom"], f"genre/{g['slug']}.html"), (sg, f"genre/{g['slug']}/{slug(sg)}.html"))))
+        tous = sorted((x for sg in presents for x in sous[sg]), key=lambda x: -x["populaire"])
         corps = f"""{fil(r, ("Genres", "genres.html"), (g['nom'], None))}
 <header class="tete-genre">
   <div><h1>{e(g['nom'])}</h1><p class="accroche">{e(g['accroche'])}</p></div>
   <img class="tete-sticker" src="{r}assets/images/icones/{g['icone']}" alt="" width="120" height="120">
 </header>
-<div class="puces">{sous_liens}</div>
-{"".join(blocs)}"""
+<h2 class="titre-rayon">Choisis ton rayon</h2>
+<div class="grille-genres">{"".join(carte_sous_genre(g, sg, len(sous[sg]), r, i) for i, sg in enumerate(presents))}</div>
+<section class="rayon"><h2 class="titre-rayon">Les plus lus en {e(g['nom'].lower())}</h2>
+<div class="grille-livres">{"".join(carte_livre(x, r) for x in tous[:12])}</div></section>"""
         site.ecrire(f"genre/{g['slug']}.html",
                     page(f"genre/{g['slug']}.html", f"{g['nom']} : {total} livres gratuits et libres de droits | Bouquilibre",
                          f"{g['description']} {total} livres en français à lire en ligne ou télécharger gratuitement.",
                          corps, actif="genres.html", jsonld=fil_jsonld(("Accueil", ""), ("Genres", "genres.html"), (g["nom"], f"genre/{g['slug']}.html"))))
-        nb_sg = len([s for s in g["sous_genres"] if sous.get(s)])
-        cartes_genres.append((g, total, nb_sg))
+        cartes_genres.append((g, total, len(presents)))
 
     def grille_genres(r: str) -> str:
         return '<div class="grille-genres">' + "".join(f"""<a class="carte-genre incl-{i % 3}" href="{r}genre/{g['slug']}.html">
