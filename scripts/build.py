@@ -33,7 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-from genres import GENRES, SOUS_GENRES, classer  # noqa: E402
+from genres import GENRES, SCENES, SOUS_GENRES, classer  # noqa: E402
 
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 SITE_URL = CONFIG["site_url"].rstrip("/") + "/"
@@ -328,7 +328,8 @@ def analytics() -> str:
 
 
 NAV = [("index.html", "Accueil"), ("genres.html", "Genres"), ("auteurs.html", "Auteurs"),
-       ("recherche.html", "Chercher un livre"), ("mon-espace.html", "Mon espace")]
+       ("recherche.html", "Chercher un livre"), ("critiques.html", "Critiques"),
+       ("proposer-un-livre.html", "Proposer un livre"), ("mon-espace.html", "Mon espace")]
 
 
 def page(chemin: str, titre: str, description: str, corps: str, *, actif: str = "",
@@ -366,7 +367,7 @@ def page(chemin: str, titre: str, description: str, corps: str, *, actif: str = 
 <link rel="stylesheet" href="{r}assets/css/bouquilibre.css?v={VERSION}">
 {ld}
 </head>
-<body class="{classe}" data-racine="{r}">
+<body class="{classe}" data-racine="{r}" data-sb-url="{e(CONFIG.get('supabase_url', ''))}" data-sb-cle="{e(CONFIG.get('supabase_cle', ''))}">
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 <header class="entete">
   <a class="marque" href="{r}index.html"><img src="{r}assets/images/icone.svg" alt="" width="40" height="40"><b>Bouqui<span>libre</span></b></a>
@@ -382,13 +383,14 @@ def page(chemin: str, titre: str, description: str, corps: str, *, actif: str = 
     <p>Des livres en français, libres de droits, gratuits et légaux.</p></div>
     <div><p class="pied-titre">Explorer</p><a href="{r}genres.html">Genres</a><a href="{r}auteurs.html">Auteurs</a><a href="{r}recherche.html">Chercher un livre</a></div>
     <div><p class="pied-titre">Mon carnet</p><a href="{r}mon-espace.html">Mon espace</a><a href="{r}mon-espace.html#favoris">Mes favoris</a><a href="{r}mon-espace.html#listes">Mes listes</a></div>
-    <div><p class="pied-titre">Le projet</p><a href="{r}a-propos.html">À propos et méthode</a><a href="{r}a-propos.html#droits">Domaine public</a><a href="{r}a-propos.html#mentions">Mentions légales</a></div>
+    <div><p class="pied-titre">Le projet</p><a href="{r}critiques.html">Critiques</a><a href="{r}proposer-un-livre.html">Proposer un livre</a><a href="{r}a-propos.html">À propos et méthode</a><a href="{r}a-propos.html#droits">Domaine public</a><a href="{r}a-propos.html#mentions">Mentions légales</a></div>
   </div>
   <p class="pied-note">Textes issus du Projet Gutenberg, vérifiés selon la règle française des 70 ans. Résumés issus de Wikipédia (CC BY-SA). Site créé par Julie Potier.</p>
 </footer>
 <div class="toast" role="status" aria-live="polite"></div>
 <script src="{r}assets/js/carnet.js?v={VERSION}"></script>
 <script src="{r}assets/js/bouquilibre.js?v={VERSION}" defer></script>
+<script src="{r}assets/js/communaute.js?v={VERSION}" defer></script>
 {analytics()}
 </body>
 </html>
@@ -429,6 +431,57 @@ def carte_livre(l: dict, r: str, lisible: bool = False) -> str:
   <p class="carte-auteur">{e(auteur)}</p>
   {badges}
   <a class="etiquette" href="{r}genre/{GENRES[l['genre']]['slug']}/{slug(l['sous_genre'])}.html">{e(l['sous_genre'])}</a>
+</article>"""
+
+
+def badges_livre(l: dict, ctx: dict) -> list[tuple[str, str]]:
+    """Petits tampons ronds : très recherché, incontournable, pépite rare, à lire ici."""
+    b = []
+    rang = ctx["rang"].get(l["id"])
+    if rang and rang <= 100:
+        b.append(("t-rose", "Très recherché"))
+    elif rang and rang <= 300 and l["id"] in ctx["resumes"]:
+        b.append(("t-jaune", "Incontournable"))
+    seul_livre = bool(l["auteurs"]) and len(ctx["par_auteur"].get(l["auteurs"][0], [])) == 1
+    if not rang and seul_livre:
+        b.append(("t-lilas", "Pépite rare"))
+    if l["id"] in ctx["pdfs"]:
+        b.append(("t-menthe", "À lire ici"))
+    return b
+
+
+def tampons(badges: list[tuple[str, str]], grand: bool = False) -> str:
+    if not badges:
+        return ""
+    return (f'<div class="tampons{" tampons-grands" if grand else ""}">'
+            + "".join(f'<span class="tampon {c}"><span>{e(t)}</span></span>' for c, t in badges) + "</div>")
+
+
+def ligne_livre(l: dict, r: str, ctx: dict) -> str:
+    """Carte de livre en liste, comme dans les rayons de Bouquinote."""
+    g = GENRES[l["genre"]]
+    auteur = ", ".join(l["auteurs"]) or "Anonyme"
+    lisible = l["id"] in ctx["lisibles"]
+    pdf = ctx["pdfs"].get(l["id"])
+    image_sg = SOUS_GENRES[l["sous_genre"]][0]
+    fichiers = f'PDF inclus · {pdf} pages' if pdf else "EPUB · Kindle · Texte"
+    lire = (f'<a class="rond-lire" href="{r}lire/{l["slug"]}.html" data-evenement="lire-{l["id"]}">Lire</a>' if lisible
+            else f'<a class="rond-lire" href="{e(l["formats"]["epub"])}" rel="noopener" data-evenement="telecharger-epub-{l["id"]}" title="Télécharger l’EPUB">EPUB</a>')
+    return f"""<article class="ligne-livre" data-pop="{l['populaire']}" data-titre="{e(slug(l['titre'], 40))}" data-auteur="{e(slug(l['auteurs'][0].split(' ')[-1] if l['auteurs'] else 'zz', 30))}" data-siecle="{siecle(l)}"{' data-lisible' if lisible else ''} data-id="{l['id']}">
+  <div class="ll-couv">
+    <a href="{r}livre/{l['slug']}.html" tabindex="-1" aria-hidden="true"><div class="couverture teinte-{l['id'] % 6}" data-titre="{e(l['titre_court'])}" data-auteur="{e(auteur)}"><img src="{e(l['couverture'])}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></a>
+    {boutons_carnet(l, r)}
+  </div>
+  <div class="ll-texte">
+    <h3><a href="{r}livre/{l['slug']}.html">{e(l['titre_court'])}</a></h3>
+    {tampons(badges_livre(l, ctx))}
+    <a class="ll-rayon" href="{r}genre/{g['slug']}/{slug(l['sous_genre'])}.html"><img src="{r}assets/images/genres/{image_sg}" alt="" loading="lazy">Rayon {e(l['sous_genre'])}</a>
+    <p class="ll-auteur">{e(auteur)}</p>
+    <p class="ll-meta">{e(nom_siecle(siecle(l)))} · Domaine public</p>
+    <span class="ll-fichier">{e(fichiers)}</span>
+    <p class="ll-compteur" data-compteur-livre="{l['id']}"><span class="cpt-dl">↓ <b>·</b> téléchargements</span><span class="cpt-note"></span></p>
+    <div class="ll-boutons"><a class="bouton-petit" href="{r}livre/{l['slug']}.html">Présentation du livre</a>{lire}</div>
+  </div>
 </article>"""
 
 
@@ -591,8 +644,10 @@ def page_livre(l: dict, ctx: dict) -> str:
     <img class="scene-sticker" src="{r}assets/images/objets/sticker-fleur.svg" alt="">
   </div>
   <div class="gros-boutons">{lire}{telech}</div>
+  <p class="compteur-fiche" data-compteur-livre="{l['id']}"><span class="cpt-dl">↓ <b>·</b> téléchargements</span><span class="cpt-lu">· <b>·</b> lectures</span><span class="cpt-note"></span></p>
+  {tampons(badges_livre(l, ctx), grand=True)}
   {autres_formats}
-  <nav class="aller-a" aria-label="Aller à"><span>Aller à :</span><a href="#identite">Carte d’identité</a><a href="#resume">Résumé</a><a href="#chapitres">Chapitres</a><a href="#carnet">Mon carnet</a></nav>
+  <nav class="aller-a" aria-label="Aller à"><span>Aller à :</span><a href="#identite">Carte d’identité</a><a href="#resume">Résumé</a><a href="#chapitres">Chapitres</a><a href="#critiques">Avis des lecteurs</a><a href="#carnet">Mon carnet</a></nav>
 
   <section class="identite" id="identite">
     <h2><img src="{r}assets/images/objets/medaillon.svg" alt="">Carte d’identité</h2>
@@ -611,6 +666,21 @@ def page_livre(l: dict, ctx: dict) -> str:
   </div>
 
   <section class="fils"><h2>Les fils du livre</h2><div>{fils_html}</div></section>
+
+  <section class="bloc-critiques" id="critiques" data-critiques-livre="{l['id']}" data-titre-livre="{e(l['titre_court'])}">
+    <div class="critiques-tete"><h2><span class="mot-surligne">Critiques</span> <span class="mot-surligne bleu">des</span> lecteurs</h2><p class="critiques-moyenne" data-moyenne>Aucune critique pour l’instant.</p></div>
+    <div class="critiques-grille">
+      <form class="form-critique" data-form-critique>
+        <p class="form-titre">Écrire ma critique</p>
+        <label>Ma note<span class="etoiles" data-etoiles-critique role="radiogroup" aria-label="Ma note"><button type="button" data-etoile="1">★</button><button type="button" data-etoile="2">★</button><button type="button" data-etoile="3">★</button><button type="button" data-etoile="4">★</button><button type="button" data-etoile="5">★</button></span></label>
+        <label>Mon pseudo<input name="pseudo" required minlength="2" maxlength="40" placeholder="Ex. Julie"></label>
+        <label>Mon avis<textarea name="texte" required minlength="10" maxlength="3000" rows="4" placeholder="Ce que tu as aimé, ce qui t’a surprise, à qui tu le conseillerais…"></textarea></label>
+        <button class="bouton bouton-plein">Publier ma critique</button>
+        <p class="petit">Ta critique est publique. Reste bienveillante et ne dévoile pas la fin.</p>
+      </form>
+      <div class="liste-critiques" data-liste-critiques><p class="vide">Chargement des critiques…</p></div>
+    </div>
+  </section>
 
   <section class="liens-carnet" id="carnet">
     <a class="lien-carnet lien-menthe" href="{r}mon-espace.html#fiche-{l['id']}"><img src="{r}assets/images/objets/fiches.svg" alt="">Ma fiche de lecture ↗</a>
@@ -688,7 +758,7 @@ def page_liseuse(l: dict, ctx: dict, blocs: list) -> str:
 
 
 def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie: Path,
-               resumes: dict | None = None, faire_pdf: bool = True):
+               resumes: dict | None = None, faire_pdf: bool = True, bios: dict | None = None):
     resumes = resumes or {}
     if sortie.exists():
         shutil.rmtree(sortie)
@@ -738,7 +808,8 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
                 print(f"  PDF {l['id']} impossible : {exc}", flush=True)
         print(f"  {len(pdfs)} PDF prêts", flush=True)
 
-    ctx = {"lisibles": lisibles, "pdfs": pdfs, "resumes": resumes, "sommaires": sommaires,
+    rang = {l["id"]: i + 1 for i, l in enumerate(x for x in livres if x["populaire"] > 0)}
+    ctx = {"lisibles": lisibles, "pdfs": pdfs, "resumes": resumes, "sommaires": sommaires, "rang": rang, "bios": bios or {},
            "auteur_slug": auteur_slug, "par_genre": par_genre, "par_auteur": par_auteur}
 
     # ---------- pages livres et liseuses
@@ -775,29 +846,39 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
                 f'{" aria-current=page" if v == sg else ""}><img src="{r2}assets/images/genres/{SOUS_GENRES[v][0]}" alt="" loading="lazy">'
                 f'<span>{e(v)}</span><b>{len(sous[v])}</b></a>' for v in presents)
             nb_lisibles = sum(1 for x in lst if x["id"] in lisibles)
+            etiquette, description, legende, photo2 = SCENES[sg]
             corps_sg = f"""{fil(r2, ("Genres", "genres.html"), (g['nom'], f"genre/{g['slug']}.html"), (sg, None))}
-<header class="tete-sous-genre">
-  <div class="tete-texte">
-    <p class="surtitre">{e(g['nom'])}</p>
-    <h1>{e(sg)}</h1>
-    <p class="accroche">{e(accroche)}</p>
-    <p class="tete-compte"><b>{len(lst)}</b> livre{'s' if len(lst) > 1 else ''} libre{'s' if len(lst) > 1 else ''} de droits{f" · <b>{nb_lisibles}</b> à lire ici en PDF" if nb_lisibles else ""}</p>
+<header class="scene-rayon">
+  <div class="scene-gauche-texte">
+    <span class="scene-etiquette">{e(etiquette)}</span>
+    <div class="nuage"><h1>{e(sg)}</h1></div>
+    <p class="scene-description">{e(description)}</p>
+    <p class="scene-compte"><b>{len(lst)}</b> livre{'s' if len(lst) > 1 else ''}{f" · <b>{nb_lisibles}</b> en PDF à lire ici" if nb_lisibles else ""}</p>
+    <a class="bouton bouton-plein" href="#livres-du-rayon">Ouvrir le rayon ↓</a>
   </div>
-  <div class="tete-collage" aria-hidden="true">
-    <img class="tete-photo" src="{r2}assets/images/genres/{image}" alt="">
-    <img class="tete-pastille" src="{r2}assets/images/icones/{icone}" alt="">
+  <div class="scene-collage" aria-hidden="true">
+    <img class="sc-photo sc-1" src="{r2}assets/images/genres/{image}" alt="">
+    <img class="sc-photo sc-2" src="{r2}assets/images/decor/{photo2}" alt="">
+    <span class="sc-pastille"><img src="{r2}assets/images/icones/{icone}" alt=""></span>
+    <span class="sc-legende">{e(legende)}</span>
+    <img class="sc-cachet" src="{r2}assets/images/decor/cachet-carnet.svg" alt="">
   </div>
 </header>
 <nav class="voisins" aria-label="Autres rayons de {e(g['nom'])}">{voisins}</nav>
-<div class="outils-rayon">
-  <input type="search" placeholder="Chercher dans ce rayon…" aria-label="Chercher dans ce rayon" data-filtre-grille>
-  <select data-tri aria-label="Trier"><option value="pop">Les plus lus</option><option value="titre">Titre A → Z</option><option value="auteur">Auteur A → Z</option></select>
-  {'<label class="case"><input type="checkbox" data-lisible> PDF · à lire ici</label>' if nb_lisibles else ''}
-  <label class="case"><input type="checkbox" data-mes-favoris> ♥ Mes favoris</label>
-</div>
-<p class="resultat-nb" data-compte aria-live="polite"></p>
-<div class="grille-livres" data-grille data-par-page="48">{"".join(carte_livre(x, r2, x["id"] in lisibles) for x in lst)}</div>
-<div class="plus"><button class="bouton bouton-plein" data-plus hidden>Afficher plus de livres</button></div>"""
+<section class="panneau-rayon" id="livres-du-rayon">
+  <h2 class="titre-etiquette">Les livres du rayon</h2>
+  <div class="outils-rayon">
+    <label class="champ-rayon">Chercher dans ce rayon<input type="search" placeholder="Un titre ou un auteur" data-filtre-grille></label>
+    <label class="champ-rayon">Trier par<select data-tri><option value="pop">Les plus lus</option><option value="titre">Titre A → Z</option><option value="auteur">Auteur A → Z</option><option value="siecle">Du plus ancien</option></select></label>
+    <div class="cases-rayon">
+      {'<label class="case"><input type="checkbox" data-lisible> PDF · à lire ici</label>' if nb_lisibles else ''}
+      <label class="case"><input type="checkbox" data-mes-favoris> ♥ Mes favoris</label>
+    </div>
+  </div>
+  <p class="resultat-nb" data-compte aria-live="polite">{len(lst)} livre{'s' if len(lst) > 1 else ''} dans ce rayon</p>
+  <div class="liste-livres" data-grille data-par-page="24">{"".join(ligne_livre(x, r2, ctx) for x in lst)}</div>
+  <div class="plus"><button class="bouton bouton-plein" data-plus hidden>Afficher plus de livres</button></div>
+</section>"""
             site.ecrire(f"genre/{g['slug']}/{slug(sg)}.html",
                         page(f"genre/{g['slug']}/{slug(sg)}.html", f"{sg} : livres gratuits et libres de droits | Bouquilibre",
                              f"{len(lst)} livres « {sg.lower()} » en français à lire et télécharger gratuitement et légalement : classiques du domaine public.",
@@ -836,23 +917,79 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 {grille_genres("")}""", actif="genres.html"))
 
     # ---------- auteurs
+    classement_auteurs = sorted(par_auteur, key=lambda a: -sum(x["populaire"] for x in par_auteur[a]))
+    rang_auteur = {a: i + 1 for i, a in enumerate(classement_auteurs)}
     for a in par_auteur:
         r = "../"
         lst = par_auteur[a]
         info = infos_auteur.get(a, {})
         dates = " – ".join(str(x) for x in (info.get("naissance"), info.get("mort")) if x)
-        genres_a = sorted({GENRES[x["genre"]]["nom"] for x in lst})
+        sc = siecle(lst[0])
+        nb_ici = sum(1 for x in lst if x["id"] in lisibles)
+        rayons = sorted({(x["genre"], x["sous_genre"]) for x in lst}, key=lambda t: -sum(1 for x in lst if x["sous_genre"] == t[1]))
+        badges = []
+        if rang_auteur[a] <= 25:
+            badges.append(("t-rose", "Auteur star"))
+        elif rang_auteur[a] <= 120 and sum(x["populaire"] for x in lst):
+            badges.append(("t-rose", "Très recherché"))
+        if len(lst) == 1:
+            badges.append(("t-lilas", "Plume rare"))
+        elif len(lst) >= 10:
+            badges.append(("t-jaune", "Prolifique"))
+        if nb_ici:
+            badges.append(("t-menthe", "À lire ici"))
+        if sc:
+            badges.append(("t-bleu", nom_siecle(sc)))
+        badges.append(("t-creme cache", "Coup de cœur des lecteurs"))  # affiché en direct si les notes le justifient
+        initiales = "".join(m[0] for m in a.replace("-", " ").split()[:2] if m).upper()
+        bio = ctx["bios"].get(a)
+        bio_html = (f'<div class="auteur-bio">{paragraphes(bio["bio"])}<p class="credit">Biographie : article « <a href="{e(bio["url"])}" rel="noopener">{e(bio["titre"])}</a> » de Wikipédia, licence <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" rel="noopener">CC BY-SA 4.0</a>.</p></div>'
+                    if bio else "")
+        rayons_html = "".join(
+            f'<a class="voisin" href="{r}genre/{GENRES[gid]["slug"]}/{slug(sg)}.html"><img src="{r}assets/images/genres/{SOUS_GENRES[sg][0]}" alt="" loading="lazy"><span>{e(sg)}</span><b>{sum(1 for x in lst if x["sous_genre"] == sg)}</b></a>'
+            for gid, sg in rayons)
         corps = f"""{fil(r, ("Auteurs", "auteurs.html"), (a, None))}
-<header class="tete-genre petite"><div><p class="surtitre">Auteur{(' · ' + dates) if dates else ''}</p><h1>{e(a)}</h1>
-<p class="accroche">{len(lst)} livre{'s' if len(lst) > 1 else ''} libre{'s' if len(lst) > 1 else ''} de droits · {e(', '.join(genres_a))}</p></div></header>
-<div class="grille-livres">{"".join(carte_livre(x, r, x["id"] in lisibles) for x in lst)}</div>"""
+<header class="scene-rayon scene-auteur" data-auteur-ids="{' '.join(str(x['id']) for x in lst)}">
+  <div class="scene-gauche-texte">
+    <span class="scene-etiquette">Fiche auteur · n° {rang_auteur[a]}</span>
+    <div class="nuage"><h1>{e(a)}</h1></div>
+    <p class="scene-description">{e(dates + ' · ' if dates else '')}{e(nom_siecle(sc))}</p>
+    <p class="scene-compte"><b>{len(lst)}</b> livre{'s' if len(lst) > 1 else ''} libre{'s' if len(lst) > 1 else ''} de droits{f" · <b>{nb_ici}</b> à lire ici" if nb_ici else ""}</p>
+    <a class="bouton bouton-plein" href="#ses-livres">Voir ses livres ↓</a>
+  </div>
+  <div class="auteur-medaillon">
+    <div class="monogramme"><span>{e(initiales)}</span></div>
+    {tampons(badges, grand=True)}
+  </div>
+</header>
+<section class="chiffres chiffres-auteur">
+  <div><b>{len(lst)}</b><span>livre{'s' if len(lst) > 1 else ''}</span></div>
+  <div><b>{nb_ici}</b><span>à lire ici en PDF</span></div>
+  <div><b data-total-telechargements>·</b><span>téléchargements</span></div>
+  <div><b data-total-critiques>·</b><span>critiques de lecteurs</span></div>
+</section>
+{f'<section class="encart"><h2>Qui était {e(a)} ?</h2>{bio_html}</section>' if bio_html else ''}
+<h2 class="titre-rayon">Ses rayons</h2>
+<nav class="voisins voisins-libres">{rayons_html}</nav>
+<section class="panneau-rayon" id="ses-livres">
+  <h2 class="titre-etiquette">Ses livres</h2>
+  <div class="outils-rayon">
+    <label class="champ-rayon">Chercher<input type="search" placeholder="Un titre" data-filtre-grille></label>
+    <label class="champ-rayon">Trier par<select data-tri><option value="pop">Les plus lus</option><option value="titre">Titre A → Z</option></select></label>
+    <div class="cases-rayon">{'<label class="case"><input type="checkbox" data-lisible> PDF · à lire ici</label>' if nb_ici else ''}<label class="case"><input type="checkbox" data-mes-favoris> ♥ Mes favoris</label></div>
+  </div>
+  <p class="resultat-nb" data-compte aria-live="polite"></p>
+  <div class="liste-livres" data-grille data-par-page="24">{"".join(ligne_livre(x, r, ctx) for x in lst)}</div>
+  <div class="plus"><button class="bouton bouton-plein" data-plus hidden>Afficher plus de livres</button></div>
+</section>"""
         site.ecrire(f"auteur/{auteur_slug[a]}.html",
-                    page(f"auteur/{auteur_slug[a]}.html", f"{a} : livres gratuits à lire et télécharger | Bouquilibre",
-                         f"Tous les livres de {a} libres de droits sur Bouquilibre : {len(lst)} œuvre{'s' if len(lst) > 1 else ''} à lire en ligne ou télécharger gratuitement.",
-                         corps, actif="auteurs.html",
+                    page(f"auteur/{auteur_slug[a]}.html", f"{a} : biographie et livres gratuits en PDF | Bouquilibre",
+                         f"{a}{f' ({dates})' if dates else ''} : {len(lst)} livre{'s' if len(lst) > 1 else ''} libre{'s' if len(lst) > 1 else ''} de droits à lire en ligne ou télécharger gratuitement en PDF ou EPUB.",
+                         corps, actif="auteurs.html", classe="page-auteur",
                          jsonld={"@context": "https://schema.org", "@type": "Person", "name": a,
                                  **({"birthDate": str(info["naissance"])} if info.get("naissance") else {}),
-                                 **({"deathDate": str(info["mort"])} if info.get("mort") else {})}))
+                                 **({"deathDate": str(info["mort"])} if info.get("mort") else {}),
+                                 **({"sameAs": bio["url"]} if bio else {})}))
     lettres: dict[str, list] = {}
     for a in sorted(par_auteur, key=lambda x: slug(x.split(" ")[-1])):
         lettres.setdefault(slug(a.split(" ")[-1])[:1].upper() or "#", []).append(a)
@@ -922,6 +1059,17 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
   <div class="grille-livres" id="resultats"></div>
   <div class="plus"><button class="bouton bouton-plein" id="plus" hidden>Afficher plus de livres</button></div>
 </section>""", actif="recherche.html", classe="page-recherche"))
+
+    # ---------- critiques
+    site.ecrire("critiques.html", page("critiques.html", "Critiques de livres classiques par les lecteurs | Bouquilibre",
+                                       "Lis et écris des critiques de livres classiques libres de droits : notes, avis et coups de cœur des lecteurs de Bouquilibre.",
+                                       (ROOT / "scripts" / "critiques.html").read_text(encoding="utf-8"),
+                                       actif="critiques.html", classe="page-critiques"))
+    # ---------- proposer un livre
+    site.ecrire("proposer-un-livre.html", page("proposer-un-livre.html", "Proposer un livre libre de droits | Bouquilibre",
+                                               "Un classique te manque ? Propose un livre du domaine public : Bouquilibre vérifie ses droits et l’ajoute à la bibliothèque.",
+                                               (ROOT / "scripts" / "proposer.html").read_text(encoding="utf-8").replace("{ANNEE_MORT_MAX}", str(ANNEE_MORT_MAX)),
+                                               actif="proposer-un-livre.html", classe="page-proposer"))
 
     # ---------- mon espace
     site.ecrire("mon-espace.html", page("mon-espace.html", "Mon espace – carnet de lecture | Bouquilibre",
@@ -1086,8 +1234,22 @@ def main():
             resumes = {}
     print(f"  {len(resumes)} résumés", flush=True)
 
+    bios = {}
+    if not a.offline and not a.fixture:
+        from enrichir import enrichir_bios
+        vus, auteurs = set(), []
+        for l in livres:
+            for ai in l["auteurs_infos"]:
+                if ai["nom"] not in vus:
+                    vus.add(ai["nom"]); auteurs.append((ai["nom"], ai.get("naissance"), ai.get("mort")))
+        try:
+            bios = enrichir_bios(telecharger, auteurs, cache, CONFIG.get("nb_bios", 400))
+        except Exception as exc:
+            print(f"  biographies indisponibles : {exc}", flush=True)
+    print(f"  {len(bios)} biographies", flush=True)
+
     print("4/5 Pages et PDF…", flush=True)
-    stats, nb_pages = construire(livres, rejets, textes, Path(a.sortie), resumes, faire_pdf=not a.sans_pdf)
+    stats, nb_pages = construire(livres, rejets, textes, Path(a.sortie), resumes, faire_pdf=not a.sans_pdf, bios=bios)
     print(f"5/5 Terminé : {nb_pages} pages, {stats}", flush=True)
 
 

@@ -176,3 +176,52 @@ def enrichir_resumes(telecharger, livres: list[dict], cache: Path, maxi: int) ->
             sortie[l["id"]] = deja[cle]
     f.write_text(json.dumps(deja, ensure_ascii=False), encoding="utf-8")
     return sortie
+
+
+# ------------------------------------------------------- biographies d'auteurs
+METIERS = re.compile(r"(écrivain|écrivaine|poète|poétesse|romancier|romancière|auteur|autrice|dramaturge|philosophe|"
+                     r"historien|historienne|essayiste|moraliste|fabuliste|journaliste|conteur|conteuse|savant|"
+                     r"mémorialiste|homme de lettres|femme de lettres|religieux|théologien|explorateur|naturaliste|"
+                     r"astronome|mathématicien|homme politique|critique|chansonnier|traducteur)", re.I)
+
+
+def bio_wikipedia(telecharger, nom: str, naissance, mort) -> dict | None:
+    try:
+        res = _api(telecharger, action="query", list="search", srsearch=f'intitle:"{nom}"', srlimit=5, srnamespace=0)
+    except Exception:
+        return None
+    for c in res.get("query", {}).get("search", []):
+        if _norm(re.sub(r"\s*\(.*\)$", "", c["title"])).strip() != _norm(nom).strip():
+            continue
+        try:
+            page = _api(telecharger, action="query", prop="extracts|info", exintro=1, explaintext=1, inprop="url",
+                        titles=c["title"], redirects=1)["query"]["pages"][0]
+        except Exception:
+            return None
+        intro = _nettoyer_wiki(page.get("extract", ""))
+        if not intro or "homonymie" in intro[:400].lower() or not METIERS.search(intro[:600]):
+            continue
+        # les dates doivent correspondre pour éviter les homonymes
+        if mort and str(mort) not in intro[:500]:
+            continue
+        return {"bio": intro[:1500], "url": page.get("fullurl", ""), "titre": page.get("title", c["title"])}
+    return None
+
+
+def enrichir_bios(telecharger, auteurs: list[tuple[str, object, object]], cache: Path, maxi: int) -> dict[str, dict]:
+    cache.mkdir(parents=True, exist_ok=True)
+    f = cache / "bios.json"
+    deja = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    sortie, nouveaux = {}, 0
+    for nom, naissance, mort in auteurs[:maxi]:
+        if nom not in deja:
+            deja[nom] = bio_wikipedia(telecharger, nom, naissance, mort)
+            nouveaux += 1
+            time.sleep(0.15)
+            if nouveaux % 50 == 0:
+                f.write_text(json.dumps(deja, ensure_ascii=False), encoding="utf-8")
+                print(f"  biographies : {nouveaux} interrogées", flush=True)
+        if deja[nom]:
+            sortie[nom] = deja[nom]
+    f.write_text(json.dumps(deja, ensure_ascii=False), encoding="utf-8")
+    return sortie

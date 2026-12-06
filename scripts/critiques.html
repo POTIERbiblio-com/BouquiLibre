@@ -1,0 +1,21 @@
+<nav class="fil" aria-label="Fil d’Ariane"><a href="index.html">Accueil</a> / <span aria-current="page">Critiques</span></nav>
+<header class="critiques-banniere">
+  <div class="cb-photo"><img src="assets/images/decor/journal-retro.jpg" alt=""></div>
+  <div class="cb-texte"><h1>Critiques</h1><a class="bouton" href="#trouver">Trouver un livre ↓</a></div>
+</header>
+
+<section class="dernieres-critiques">
+  <h2 class="titre-rayon">Les dernières critiques</h2>
+  <div class="liste-critiques liste-critiques-large" data-dernieres-critiques><p class="vide">Chargement…</p></div>
+</section>
+
+<section class="filtres-critiques" id="trouver">
+  <label>Titre du livre ou auteur<input type="search" data-crit-q placeholder="Ex. Madame Bovary ou Flaubert"></label>
+  <label>Trier par<select data-crit-tri><option value="pop">Les plus lus</option><option value="notes">Les mieux notés</option><option value="nb">Les plus critiqués</option><option value="titre">Titre A → Z</option></select></label>
+  <label class="case"><input type="checkbox" data-crit-miennes> Mes critiques écrites</label>
+  <label class="case"><input type="checkbox" data-crit-avec> Déjà critiqués</label>
+  <span class="resultat-nb" data-crit-nb></span>
+  <button class="lien-bouton" data-crit-reset>Réinitialiser les filtres</button>
+</section>
+<div class="grille-critiques" data-grille-critiques></div>
+<div class="plus"><button class="bouton bouton-plein" data-crit-plus hidden>Afficher plus de livres</button></div>

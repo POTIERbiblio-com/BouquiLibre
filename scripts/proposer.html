@@ -1,0 +1,57 @@
+<nav class="fil" aria-label="Fil d’Ariane"><a href="index.html">Accueil</a> / <span aria-current="page">Proposer un livre</span></nav>
+<header class="proposer-banniere">
+  <div class="pb-texte">
+    <span class="scene-etiquette">Le carnet des suggestions · n° 01</span>
+    <h1><span class="pb-l1">Proposer</span><span class="pb-l2">un livre</span></h1>
+    <p class="pb-bulle">Un classique libre de droits que tu aimerais retrouver sur nos étagères ? Glisse ta suggestion dans le carnet.</p>
+    <a class="bouton bouton-plein" href="#formulaire">Remplir ma proposition ↗</a>
+  </div>
+  <div class="pb-collage" aria-hidden="true">
+    <img class="pb-1" src="assets/images/stickers/bn-adossee-livre.webp" alt="">
+    <img class="pb-2" src="assets/images/decor/etagere-etoilee.jpg" alt="">
+    <img class="pb-3" src="assets/images/genres/revue-ouverte.jpg" alt="">
+    <img class="pb-4" src="assets/images/decor/lectrice.png" alt="">
+    <img class="pb-fleur" src="assets/images/objets/sticker-fleur.svg" alt="">
+    <img class="pb-coeur" src="assets/images/objets/sticker-coeur.svg" alt="">
+  </div>
+</header>
+<p class="devise">✦ Les petites découvertes font les grandes bibliothèques ✦</p>
+
+<section class="parcours">
+  <p class="surtitre">Le parcours de ta suggestion · en 3 étapes</p>
+  <h2 class="parcours-titre">De ton idée <em>à nos étagères</em> ✳</h2>
+  <span class="tampon-rond">Petit carnet des idées ♡</span>
+  <div class="etapes-cartes">
+    <div class="etape-carte e-lilas"><span class="num">01</span><img src="assets/images/genres/revue-ouverte.jpg" alt=""><h3>Tu proposes<br><em>ton livre</em></h3><p>Un titre, son auteur et l’année de sa mort : on vérifie tout de suite s’il est libre de droits.</p><span class="note-bas">À toi de jouer ♡</span></div>
+    <div class="etape-carte e-jaune"><span class="num">02</span><img src="assets/images/decor/lunettes-retro.jpg" alt=""><h3>On vérifie<br><em>ses droits</em></h3><p>Auteur, traducteur, illustrateur : chacun doit être mort depuis plus de 70 ans. On cherche ensuite une source fiable.</p><span class="note-bas">En coulisses ✿</span></div>
+    <div class="etape-carte e-rose"><span class="num">03</span><img src="assets/images/decor/etagere-etoilee.jpg" alt=""><h3>Il arrive<br><em>sur les étagères</em></h3><p>Tu suis la réponse juste en dessous, dans « Mes propositions ».</p><span class="note-bas">Ton espace lecteur ✉</span></div>
+  </div>
+</section>
+
+<section class="form-proposition" id="formulaire">
+  <h2 class="titre-rayon">Ma proposition</h2>
+  <form data-form-proposition>
+    <div class="fp-grille">
+      <label>Titre du livre *<input name="titre" required minlength="2" maxlength="200" placeholder="Ex. Le Grand Meaulnes"></label>
+      <label>Auteur *<input name="auteur" required minlength="2" maxlength="120" placeholder="Ex. Alain-Fournier"></label>
+      <label>Année de mort de l’auteur *<input name="annee" type="number" required min="0" max="2100" placeholder="Ex. 1914"></label>
+      <label>Où le trouver ? <small>(Gallica, Wikisource, Gutenberg…)</small><input name="lien" type="url" maxlength="500" placeholder="https://…"></label>
+      <label class="large">Pourquoi ce livre ?<textarea name="message" rows="3" maxlength="1500" placeholder="Ce qu’il a de spécial, pour qui il serait utile…"></textarea></label>
+      <label>Mon pseudo<input name="pseudo" maxlength="40" placeholder="Facultatif"></label>
+    </div>
+    <p class="verif-droits" data-verif-droits>Indique l’année de mort de l’auteur : on te dit tout de suite si le livre est libre de droits en France.</p>
+    <p class="verif-catalogue" data-verif-catalogue hidden></p>
+    <button class="bouton bouton-plein" data-envoyer-proposition>Envoyer ma proposition</button>
+  </form>
+</section>
+
+<section class="mes-propositions">
+  <h2 class="titre-rayon">Mes propositions</h2>
+  <div class="liste-propositions" data-mes-propositions><p class="vide">Tes propositions apparaîtront ici, avec leur avancement.</p></div>
+</section>
+
+<section class="mot-carnet">
+  <figure><img src="assets/images/genres/porte-du-jardin.jpg" alt=""><figcaption>Une porte vers de nouvelles histoires</figcaption></figure>
+  <blockquote><p class="surtitre">✦ Un mot dans le carnet</p><p>Chaque livre proposé est une nouvelle porte à ouvrir, une idée à partager, une histoire à faire revivre.</p><cite>À toi de nous raconter la suite ♡</cite></blockquote>
+  <figure><img src="assets/images/decor/carnet-studieux.jpg" alt=""><figcaption>À glisser sur nos étagères</figcaption></figure>
+</section>

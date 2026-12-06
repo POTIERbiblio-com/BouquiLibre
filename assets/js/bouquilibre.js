@@ -94,11 +94,13 @@
     const filtre = $("[data-filtre-grille]"), tri = $("[data-tri]"), lisible = $("[data-lisible]"), favs = $("[data-mes-favoris]");
     const plusR = $("[data-plus]"), compte = $("[data-compte]");
     const parPage = Number(grille.dataset.parPage) || 48;
-    const cartes = $$(".carte-livre", grille).map((c) => ({ c, t: norm(c.textContent), id: $("[data-favori]", c)?.dataset.id }));
+    const cartes = $$(":scope > article", grille).map((c) => ({ c, t: norm(($("h3", c)?.textContent || "") + " " + ($(".ll-auteur, .carte-auteur", c)?.textContent || "")), id: $("[data-favori]", c)?.dataset.id }));
     let limite = parPage;
     const afficher = () => {
       const m = norm(filtre?.value || ""), ordre = tri?.value || "pop";
-      const trie = [...cartes].sort((a, b) => ordre === "pop" ? b.c.dataset.pop - a.c.dataset.pop : (a.c.dataset[ordre] || "").localeCompare(b.c.dataset[ordre] || ""));
+      const trie = [...cartes].sort((a, b) => ordre === "pop" ? b.c.dataset.pop - a.c.dataset.pop
+        : ordre === "siecle" ? (Number(a.c.dataset.siecle) || 99) - (Number(b.c.dataset.siecle) || 99)
+        : (a.c.dataset[ordre] || "").localeCompare(b.c.dataset[ordre] || ""));
       let visibles = 0;
       trie.forEach(({ c, t, id }) => {
         const ok = (!m || t.includes(m)) && (!lisible?.checked || c.hasAttribute("data-lisible")) && (!favs?.checked || C.estFavori(id));
@@ -107,7 +109,8 @@
         grille.appendChild(c);
       });
       if (plusR) plusR.hidden = visibles <= limite;
-      if (compte) compte.textContent = (m || lisible?.checked || favs?.checked) ? `${visibles} livre${visibles > 1 ? "s" : ""} trouvé${visibles > 1 ? "s" : ""}` : "";
+      if (compte) compte.textContent = (m || lisible?.checked || favs?.checked) ? `${visibles} livre${visibles > 1 ? "s" : ""} trouvé${visibles > 1 ? "s" : ""}` : `${cartes.length} livre${cartes.length > 1 ? "s" : ""}`;
+      window.Communaute?.compteurs();
     };
     [filtre, tri, lisible, favs].forEach((el) => el?.addEventListener("input", () => { limite = parPage; afficher(); }));
     plusR?.addEventListener("click", () => { limite += parPage; afficher(); });

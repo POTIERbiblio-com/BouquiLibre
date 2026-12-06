@@ -192,3 +192,45 @@ def classer(titre: str, sujets: list[str], etageres: list[str]) -> tuple[str, st
         if any(_contient(tit, m) for m in motifs):
             return genre, sous_genre
     return "fiction", "Roman"
+
+
+# Mise en scène des pages de sous-genre (comme les rayons de Bouquinote) :
+# (étiquette, description, légende manuscrite, 2e photo du collage)
+SCENES = {
+    "Policier et mystère": ("Dossier n° 07", "Enquêtes, indices et coupables à démasquer : les grands détectives d’avant Agatha Christie.", "Tu as vu ce que j’ai vu ?", "appel-inquiet.jpg"),
+    "Aventure": ("Carnet de bord", "Îles lointaines, trésors cachés et mers déchaînées : des histoires pour partir loin.", "Cap à l’ouest !", "voyage-etoile.jpg"),
+    "Imaginaire et science-fiction": ("Transmission n° 3", "Machines extraordinaires, mondes inconnus et voyages impossibles : l’imaginaire des pionniers.", "Ailleurs, c’est par ici", "papier-etoiles.jpg"),
+    "Roman historique": ("Il était une fois", "Révolutions, rois et mousquetaires : l’Histoire racontée comme un roman.", "Tout a commencé en 1789…", "journal-retro.jpg"),
+    "Roman d’amour": ("Lettres d’amour", "Passions, rencontres et cœurs brisés : les grandes histoires d’amour de la littérature.", "Je t’écris ce soir…", "confidences-lilas.jpg"),
+    "Nouvelles": ("Lecture express", "Des histoires courtes à lire d’une traite, entre deux trains ou avant de dormir.", "Une histoire, un café", "lunettes-retro.jpg"),
+    "Roman de mœurs": ("Chronique sociale", "Ambitions, mariages et scandales : la société du XIXe siècle observée de près.", "Tu connais la nouvelle ?", "mode-rose.jpg"),
+    "Roman": ("Grands classiques", "Les romans qui ont fait la littérature, à lire et relire.", "Encore un chapitre…", "larmes-vintage.jpg"),
+    "Fables": ("Morale du jour", "Le corbeau, le renard et toute la ménagerie : des fables qui en disent long.", "La raison du plus fort…", "surprise-vintage.jpg"),
+    "Poésie lyrique": ("Recueil intime", "Des vers pour dire l’amour, le temps qui passe et la mélancolie.", "Lis-le à voix haute", "papier-etoiles.jpg"),
+    "Poésie épique et chansons de geste": ("Chant héroïque", "Chevaliers, batailles et légendes : la poésie des héros.", "Roland sonne du cor", "masque-ruban.jpg"),
+    "Chansons": ("Face A", "Les chansons et refrains d’autrefois, à fredonner.", "La la la…", "megaphone.jpg"),
+    "Poésie": ("Petits poèmes", "Des poèmes de toutes les époques, pour tous les jours.", "Un vers, un sourire", "confidences-lilas.jpg"),
+    "Comédie": ("Lever de rideau", "Valets rusés, maîtres ridicules et quiproquos : rire avec Molière et les autres.", "Rideau !", "surprise-rose.jpg"),
+    "Tragédie": ("Acte V", "Passions fatales et destins tragiques : le grand théâtre classique.", "Ô rage, ô désespoir !", "television-masque.jpg"),
+    "Drame": ("Coup de théâtre", "Panaches, trahisons et retournements : le drame romantique.", "C’est un roc !", "frisson-rose.jpg"),
+    "Théâtre": ("Sur les planches", "Pièces de théâtre à lire ou à jouer.", "À toi la réplique", "television-masque.jpg"),
+    "Contes et légendes": ("Il était une fois", "Fées, ogres et princesses : les contes de notre enfance, dans leur version d’origine.", "Et ils vécurent heureux…", "surprise-vintage.jpg"),
+    "Romans jeunesse": ("Bibliothèque rose", "Des romans pour les jeunes lecteurs et les grands enfants.", "Encore une page !", "mode-rose.jpg"),
+    "Récits de voyage": ("Carte postale", "Les voyageurs d’autrefois racontent leurs découvertes.", "Bons baisers de…", "voyage-etoile.jpg"),
+    "Explorations": ("Expédition", "Pôles, déserts et terres inconnues : les grandes explorations.", "Terre en vue !", "appel-inquiet.jpg"),
+    "Histoire": ("Archives", "Les grands récits de l’Histoire de France et du monde.", "Note la date !", "journal-retro.jpg"),
+    "Philosophie": ("Grande question", "Penser, douter, raisonner : les textes fondateurs de la philosophie.", "Je pense, donc…", "lunettes-retro.jpg"),
+    "Sciences et techniques": ("Laboratoire", "Découvertes, inventions et curiosités scientifiques d’autrefois.", "Eurêka !", "papier-etoiles.jpg"),
+    "Arts et musique": ("Atelier d’artiste", "Peinture, musique et architecture racontées par ceux qui les aimaient.", "Que c’est beau…", "masque-ruban.jpg"),
+    "Langue et littérature": ("Salle de lecture", "Grammaire, critique et histoire des lettres françaises.", "Un mot, une histoire", "journal-retro.jpg"),
+    "Droit et économie": ("Grand livre", "Lois, commerce et richesses : les idées qui ont façonné la société.", "Tout se compte", "lunettes-retro.jpg"),
+    "Savoirs": ("Cabinet de curiosités", "Des livres pour apprendre un peu de tout.", "Le savais-tu ?", "surprise-vintage.jpg"),
+    "Mémoires et biographies": ("Album de vie", "Des vies racontées par celles et ceux qui les ont vécues.", "Souvenirs, souvenirs", "larmes-vintage.jpg"),
+    "Correspondances": ("Courrier du cœur", "Lettres d’écrivains, d’amis et d’amoureux.", "Chère amie,", "confidences-lilas.jpg"),
+    "Essais et moralistes": ("Réflexions", "Maximes, essais et portraits pour réfléchir sur l’humain.", "À méditer…", "lunettes-retro.jpg"),
+    "Politique": ("Tribune", "Idées, combats et débats qui ont changé la société.", "Prends la parole !", "megaphone.jpg"),
+    "Cuisine et vie pratique": ("Recettes de grand-mère", "Cuisine, jardin et savoir-vivre d’autrefois.", "À table !", "surprise-rose.jpg"),
+    "Vie et société": ("Faits de société", "La vie quotidienne et les grands sujets de société d’hier.", "C’était comment avant ?", "mode-rose.jpg"),
+    "Textes religieux": ("Textes sacrés", "Bibles, sermons et textes religieux du domaine public.", "En silence", "papier-etoiles.jpg"),
+    "Mystique et spiritualité": ("Au-delà", "Mystiques, spirites et chercheurs de sens.", "Et si…", "television-masque.jpg"),
+}
