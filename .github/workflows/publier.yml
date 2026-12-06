@@ -33,6 +33,11 @@ jobs:
           restore-keys: textes-
       - name: Tests
         run: python3 -m unittest discover -s tests -v
+      - name: Vérifier que les couvertures répondent
+        run: |
+          for id in 17489 2650 17989 4650; do
+            echo "$id -> $(curl -s -o /tmp/c.jpg -w '%{http_code} %{content_type} %{size_download}' https://www.gutenberg.org/cache/epub/$id/pg$id.cover.medium.jpg)"
+          done
       - name: Construire le site
         run: python3 scripts/build.py
       - uses: actions/upload-pages-artifact@v3
