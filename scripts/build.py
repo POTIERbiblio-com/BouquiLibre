@@ -61,7 +61,7 @@ def telecharger(url: str, essais: int = 4, delai: float = 2.0) -> bytes:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90) as r:
                 data = r.read()
-                if r.headers.get("Content-Encoding") == "gzip":
+                if data[:2] == b"\x1f\x8b":
                     data = gzip.decompress(data)
                 return data
         except Exception as exc:  # réseau capricieux : on réessaie
@@ -101,39 +101,73 @@ def depuis_gutendex() -> list[dict]:
     return livres
 
 
+PERSONNE = re.compile(
+    r"^(?P<nom>.*?)(?:,\s*(?:(?P<naissance>\d{1,4})\??\s*(?:BCE)?)?\s*-\s*(?:(?P<mort>\d{1,4})\??\s*(?:BCE)?)?)?"
+    r"\s*(?:\[(?P<role>[^\]]*)\])?\s*$")
+
+
+def lire_personne(morceau: str) -> tuple[dict, str]:
+    """'Hugo, Victor, 1802-1885 [Translator]' -> ({nom, naissance, mort}, 'Translator')."""
+    m = PERSONNE.match(morceau.strip())
+    nom = (m.group("nom") if m else morceau).strip(" ,")
+    nom = re.sub(r",\s*(approximately|active|ca\.?)\s.*$", "", nom)
+    return ({"name": nom,
+             "birth_year": int(m.group("naissance")) if m and m.group("naissance") else None,
+             "death_year": int(m.group("mort")) if m and m.group("mort") else None},
+            (m.group("role") or "") if m else "")
+
+
 def depuis_csv() -> list[dict]:
-    """Repli : catalogue CSV officiel de Gutenberg (sans compteur de téléchargements)."""
+    """Catalogue CSV officiel de Gutenberg (mis à jour chaque jour)."""
     brut = telecharger("https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz")
     lignes = csv.DictReader(io.StringIO(brut.decode("utf-8")))
     livres = []
     for l in lignes:
-        if l.get("Type") != "Text" or "fr" not in l.get("Language", "").split("; "):
+        langues = [x.strip() for x in l.get("Language", "").split(";")]
+        if l.get("Type") != "Text" or "fr" not in langues:
             continue
-        auteurs, traducteurs = [], []
+        auteurs, traducteurs, autres = [], [], []
         for morceau in filter(None, (m.strip() for m in l.get("Authors", "").split(";"))):
-            role = re.search(r"\[(.*?)\]", morceau)
-            m = re.search(r",\s*(\d{3,4})?\??\s*-\s*(\d{3,4})?\??", morceau)
-            nom = re.sub(r",?\s*\d{3,4}\??\s*-\s*(\d{3,4})?\??.*$", "", re.sub(r"\[.*?\]", "", morceau)).strip(" ,")
-            personne = {"name": nom,
-                        "birth_year": int(m.group(1)) if m and m.group(1) else None,
-                        "death_year": int(m.group(2)) if m and m.group(2) else None}
-            if role and "Translator" in role.group(1):
+            personne, role = lire_personne(morceau)
+            if "Translator" in role:
                 traducteurs.append(personne)
-            elif not role or role.group(1) in ("Author", "Creator"):
+            elif role in ("", "Author", "Creator") or "Author" in role:
                 auteurs.append(personne)
+            elif any(r in role for r in ("Illustrator", "Editor", "Annotator", "Commentator", "Contributor")):
+                autres.append(personne)   # leurs apports (illustrations, notes) ont aussi des droits
         livres.append({
             "id": int(l["Text#"]), "title": l["Title"], "authors": auteurs, "translators": traducteurs,
+            "contributors": autres,
             "subjects": [s.strip() for s in l.get("Subjects", "").split(";") if s.strip()],
             "bookshelves": [s.strip() for s in l.get("Bookshelves", "").split(";") if s.strip()],
-            "languages": l["Language"].split("; "), "copyright": False, "download_count": 0,
-            "issued": l.get("Issued", ""),
+            "languages": langues, "copyright": False, "download_count": 0, "media_type": "Text",
         })
     return livres
 
 
+def popularite(nb_pages: int = 40) -> dict[int, int]:
+    """Rang de popularité des livres en français (pages de recherche Gutenberg triées par téléchargements)."""
+    scores, rang = {}, 0
+    for i in range(nb_pages):
+        url = f"https://www.gutenberg.org/ebooks/search/?query=l.fr&sort_order=downloads&start_index={1 + 25 * i}"
+        try:
+            page = telecharger(url, essais=2).decode("utf-8", "replace")
+        except Exception as exc:
+            print(f"  popularité : arrêt page {i} ({exc})", flush=True)
+            break
+        ids = re.findall(r'<li class="booklink">\s*<a class="link" href="/ebooks/(\d+)"', page)
+        if not ids:
+            break
+        for bid in ids:
+            rang += 1
+            scores.setdefault(int(bid), 100000 - rang)
+        time.sleep(0.5)
+    return scores
+
+
 def libre_en_france(livre: dict) -> tuple[bool, str]:
     """Vérifie la règle des 70 ans pour chaque auteur et traducteur."""
-    personnes = (livre.get("authors") or []) + (livre.get("translators") or [])
+    personnes = (livre.get("authors") or []) + (livre.get("translators") or []) + (livre.get("contributors") or [])
     if not livre.get("authors"):
         return False, "auteur inconnu"
     for p in personnes:
@@ -141,6 +175,8 @@ def libre_en_france(livre: dict) -> tuple[bool, str]:
         if mort is not None:
             if mort > ANNEE_MORT_MAX:
                 return False, f"{p['name']} mort en {mort}"
+        elif p in (livre.get("contributors") or []) and naissance is None:
+            continue  # illustrateur ou éditeur sans dates : ne bloque pas
         elif naissance is None or naissance > 1850:
             # date de décès inconnue : on n'accepte que les auteurs nés avant 1850
             return False, f"date de décès inconnue pour {p['name']}"
@@ -161,7 +197,7 @@ def normaliser(brut: list[dict]) -> tuple[list[dict], dict]:
             elif raison.startswith("date"):
                 cle = "date de décès inconnue"
             else:
-                cle = "auteur ou traducteur mort il y a moins de 70 ans"
+                cle = "auteur, traducteur ou illustrateur mort il y a moins de 70 ans"
             rejets[cle] = rejets.get(cle, 0) + 1
             continue
         vus.add(b["id"])
@@ -594,7 +630,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 <p>Bouquilibre est la petite sœur de <a href="https://potierbiblio-com.github.io/Bouquinote/">Bouquinote</a>. Le principe : ne proposer que des livres que chacun peut lire, copier et partager librement, classés par genre et sous-genre pour donner envie de découvrir les classiques.</p>
 <h2 id="droits">Comment les livres sont vérifiés</h2>
 <p>En France, une œuvre entre dans le domaine public le 1<sup>er</sup> janvier qui suit le 70<sup>e</sup> anniversaire de la mort de son auteur. Une traduction a ses propres droits : le traducteur doit lui aussi être mort depuis plus de 70 ans.</p>
-<p>À chaque mise à jour, le catalogue en français du Projet Gutenberg est relu automatiquement. Un livre n’est gardé que si <strong>tous ses auteurs et traducteurs sont morts en {ANNEE_MORT_MAX} ou avant</strong>. Si une date de décès manque, le livre n’est gardé que si l’auteur est né avant 1850.</p>
+<p>À chaque mise à jour, le catalogue en français du Projet Gutenberg est relu automatiquement. Un livre n’est gardé que si <strong>tous ses auteurs, traducteurs et illustrateurs sont morts en {ANNEE_MORT_MAX} ou avant</strong>. Si une date de décès manque, le livre n’est gardé que si l’auteur est né avant 1850.</p>
 <div class="chiffres">
   <div><b>{len(livres)}</b><span>livres retenus</span></div>
   <div><b>{total_rejets}</b><span>livres écartés par prudence</span></div>
@@ -671,10 +707,14 @@ def main():
         brut = json.loads(Path(a.fixture).read_text(encoding="utf-8"))
     else:
         try:
-            brut = depuis_gutendex()
-        except Exception as exc:
-            print(f"  Gutendex indisponible ({exc}), repli sur le CSV Gutenberg", flush=True)
             brut = depuis_csv()
+            scores = popularite()
+            print(f"  {len(scores)} livres classés par popularité", flush=True)
+            for b in brut:
+                b["download_count"] = scores.get(b["id"], 0)
+        except Exception as exc:
+            print(f"  CSV indisponible ({exc}), repli sur Gutendex", flush=True)
+            brut = depuis_gutendex()
     livres, rejets = normaliser(brut)
     print(f"  {len(livres)} livres retenus, {sum(rejets.values())} écartés", flush=True)
 
