@@ -1,0 +1,20 @@
+<nav class="fil" aria-label="Fil d’Ariane"><a href="mon-espace.html">Mon espace</a> / <span aria-current="page">Administration</span></nav>
+<header class="tete-genre petite"><div><h1>Administration</h1><p class="accroche">Ajouter un PDF au catalogue</p></div></header>
+<section class="encart admin-espace">
+  <form data-admin-connexion>
+    <label>Adresse du compte administrateur<input name="email" type="email" autocomplete="email" required></label>
+    <button class="bouton bouton-plein">Recevoir un lien de connexion</button>
+  </form>
+  <div data-admin-outils hidden>
+    <form data-admin-ajouter>
+      <label>Numéro de l’ouvrage sur le Projet Gutenberg<input name="livre" type="number" step="1" min="1" max="2147483647" required></label>
+      <p>Le numéro se trouve à la fin de l’adresse de la fiche Gutenberg. Le prochain build vérifie les droits et génère le PDF si le texte est disponible.</p>
+      <button class="bouton bouton-plein">Demander l’ajout au catalogue</button>
+    </form>
+    <h2>Ouvrages prioritaires</h2>
+    <ul data-admin-liste></ul>
+    <button class="bouton" type="button" data-admin-deconnexion>Me déconnecter</button>
+  </div>
+  <p role="status" data-admin-etat></p>
+</section>
+<script src="assets/js/admin.js" defer></script>

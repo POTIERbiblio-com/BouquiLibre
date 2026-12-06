@@ -23,9 +23,14 @@ class DomainePublic(unittest.TestCase):
 
     def test_traducteur_recent(self):
         ok, raison = build.libre_en_france(self.livre(
-            [{"name": "Homère", "birth_year": None, "death_year": None}],
+            [{"name": "Homère", "birth_year": -800, "death_year": -730}],
             [{"name": "Jaccottet", "birth_year": 1925, "death_year": 2021}]))
         self.assertFalse(ok)
+
+    def test_date_de_contributeur_manquante(self):
+        livre = self.livre([{"name": "Hugo", "birth_year": 1802, "death_year": 1885}])
+        livre["contributors"] = [{"name": "Illustrateur", "birth_year": None, "death_year": None}]
+        self.assertFalse(build.libre_en_france(livre)[0])
 
     def test_sans_auteur(self):
         self.assertFalse(build.libre_en_france(self.livre([]))[0])
@@ -51,6 +56,22 @@ class Classement(unittest.TestCase):
         self.assertEqual(classer("Histoire", ["France -- History -- Revolution, 1789-1799"], []), ("savoirs", "Histoire"))
 
 
+class Epub(unittest.TestCase):
+    def test_epub_dans_ordre_de_lecture(self):
+        import io
+        import zipfile
+        donnees = io.BytesIO()
+        with zipfile.ZipFile(donnees, "w") as livre:
+            livre.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="OPS/livre.opf"/></rootfiles></container>')
+            livre.writestr("OPS/livre.opf", """<package><manifest>
+                <item id="c2" href="ch2.xhtml" media-type="application/xhtml+xml"/>
+                <item id="c1" href="ch%201.xhtml" media-type="application/xhtml+xml"/>
+                </manifest><spine><itemref idref="c1"/><itemref idref="c2"/></spine></package>""")
+            livre.writestr("OPS/ch2.xhtml", "<p>Chapitre deux.</p>")
+            livre.writestr("OPS/ch 1.xhtml", "<head><title>Non imprimé</title></head><h1>Chapitre un.</h1>")
+        self.assertEqual(build.texte_epub(donnees.getvalue()), "Chapitre un.\n\nChapitre deux.")
+
+
 class Construction(unittest.TestCase):
     def test_site_complet(self):
         import tempfile
@@ -64,7 +85,11 @@ class Construction(unittest.TestCase):
         self.assertNotIn("PROJECT GUTENBERG", textes[17489])
         with tempfile.TemporaryDirectory() as d:
             stats, nb = build.construire(livres, rejets, textes, Path(d))
-            self.assertTrue((Path(d) / "index.html").exists())
+            accueil = (Path(d) / "index.html").read_text()
+            self.assertNotIn("data-reprendre", accueil)
+            self.assertIn("carrousel-livres", accueil)
+            self.assertIn("Ouvrir le PDF", accueil)
+            self.assertTrue((Path(d) / "administration.html").exists())
             self.assertTrue((Path(d) / "sitemap.xml").exists())
             self.assertTrue(any((Path(d) / "lire").iterdir()))
             self.assertGreater(nb, len(livres))

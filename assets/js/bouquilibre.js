@@ -8,6 +8,7 @@
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const couv = (id) => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
+  const ligneLecture = ([id, x]) => `<a class="ligne" href="${racine}${esc(x.lienLecture || C.livre(id).lien)}"><span><b>${esc(C.livre(id).titre)}</b> ${esc(C.livre(id).auteur)}</span><span class="jauge"><i style="width:${Math.round(x.pct || 0)}%"></i></span><span>${Math.round(x.pct || 0)} %</span></a>`;
   const dateFr = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const COEUR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>';
 
@@ -77,8 +78,15 @@
       plus.hidden = t.length <= limite;
       window.majCoeurs?.();
       const url = new URL(location); q.value ? url.searchParams.set("q", q.value) : url.searchParams.delete("q");
+      champs.pdf.checked ? url.searchParams.set("pdf", "1") : url.searchParams.delete("pdf");
       history.replaceState(null, "", url);
     };
+    champs.pdf.checked = new URLSearchParams(location.search).get("pdf") === "1";
+    res.addEventListener("click", (event) => {
+      const lien = event.target.closest("a.carte-lien");
+      const id = lien?.closest("article")?.querySelector("[data-favori]")?.dataset.id;
+      if (id && q.value.trim()) document.dispatchEvent(new CustomEvent("bql-recherche-livre", { detail: id }));
+    });
     fetch(racine + "data/genres.json").then((r) => r.json()).then((g) => { genres = g; remplirSg(); chercher(); }).catch(() => chercher());
     const relancer = () => { limite = 48; clearTimeout(minuteur); minuteur = setTimeout(chercher, 120); };
     q.addEventListener("input", relancer);
@@ -118,17 +126,29 @@
     $(".voisin.actif")?.scrollIntoView({ inline: "center", block: "nearest" });
   }
 
-  /* ---------- accueil : hasard et reprise de lecture ---------- */
-  const ligneLecture = ([id, x]) => `<a class="ligne" href="${racine}${esc(x.lienLecture || C.livre(id).lien)}"><span><b>${esc(C.livre(id).titre)}</b> ${esc(C.livre(id).auteur)}</span><span class="jauge"><i style="width:${Math.round(x.pct || 0)}%"></i></span><span>${Math.round(x.pct || 0)} %</span></a>`;
-  const hasard = $("#hasard");
-  if (hasard) {
-    const tirer = async () => { const d = await chargerIndex(); $("#hasard-grille").innerHTML = Array.from({ length: 4 }, () => d[Math.floor(Math.random() * d.length)]).map(carte).join(""); window.majCoeurs?.(); };
-    hasard.addEventListener("click", tirer); tirer();
-  }
-  const reprendre = $("[data-reprendre]");
-  if (reprendre) {
-    const cours = Object.entries(C.donnees().lectures).sort((a, b) => b[1].date - a[1].date).slice(0, 3);
-    if (cours.length) { reprendre.hidden = false; $("[data-reprendre-liste]").innerHTML = cours.map(ligneLecture).join(""); }
+  /* ---------- carrousels de l’accueil ---------- */
+  $$("[data-defile]").forEach((boutonDefile) => {
+    const rayon = document.getElementById(boutonDefile.getAttribute("aria-controls"));
+    boutonDefile.addEventListener("click", () => {
+      const comportement = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+      rayon.scrollBy({ left: Number(boutonDefile.dataset.defile) * rayon.clientWidth, behavior: comportement });
+    });
+  });
+  const recherchesPopulaires = $("#recherches-populaires");
+  if (recherchesPopulaires) {
+    document.addEventListener("bql-recherches-populaires", async (event) => {
+      try {
+        const d = await chargerIndex();
+        const parId = new Map(d.map((l) => [l.id, l]));
+        const livres = event.detail.map((id) => parId.get(String(id))).filter(Boolean);
+        if (!livres.length) return;
+        $("#recherches-livres").innerHTML = livres.map(carte).join("");
+        recherchesPopulaires.hidden = false;
+        window.majCoeurs?.();
+      } catch {
+        // Le reste de l’accueil est disponible sans le classement.
+      }
+    });
   }
 
   /* ---------- liseuse annotée ---------- */

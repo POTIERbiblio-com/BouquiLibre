@@ -28,8 +28,29 @@
   const rpc = async (nom, corpsRequete, keepalive = false) => {
     const r = await fetch(`${URL_SB}/rest/v1/rpc/${nom}`, { method: "POST", headers: entetes, body: JSON.stringify(corpsRequete), keepalive });
     if (!r.ok) { let m = "Erreur"; try { m = (await r.json()).message || m; } catch { /* rien */ } throw new Error(m); }
-    return r.json();
+    const corps = await r.text();
+    return corps ? JSON.parse(corps) : null;
   };
+
+  if (actif) {
+    document.addEventListener("bql-recherche-livre", (event) => {
+      const id = Number(event.detail);
+      if (!Number.isSafeInteger(id) || id < 1) return;
+      const cle = `bql-recherche-${id}`;
+      if (memo(cle, "") === new Date().toDateString()) return;
+      garder(cle, new Date().toDateString());
+      rpc("bql_compter_recherche", { p_livre: id }, true).catch(() => {
+        garder(cle, "");
+      });
+    });
+    if ($("#recherches-populaires")) {
+      lire("bql_recherches?select=livre_id&order=ouvertures.desc,livre_id.asc&limit=36")
+        .then((lignes) => document.dispatchEvent(new CustomEvent("bql-recherches-populaires", {
+          detail: lignes.map((ligne) => ligne.livre_id),
+        })))
+        .catch(() => {});
+    }
+  }
 
   /* ---------- compteurs de téléchargements et notes ---------- */
   const deja = new Map();
@@ -156,7 +177,7 @@
         ]);
         toutesNotes = n;
         n.forEach((x) => notes.set(String(x.livre_id), x));
-        derniers.innerHTML = c.length ? c.map((x) => `<article class="critique"><p class="crit-tete"><b>${esc(x.pseudo)}</b> <span class="etoiles-or">${etoiles(x.note)}</span></p><p class="crit-livre">sur <a data-lien-critique="${x.livre_id}" href="#">${esc(x.livre_titre || "un livre")}</a></p><p>${esc(x.texte.length > 260 ? x.texte.slice(0, 260) + "…" : x.texte)}</p><p class="note-livre">${dateFr(x.cree)}</p></article>`).join("")
+        derniers.innerHTML = c.length ? c.map((x) => `<article class="critique"><div class="crit-livre"><div class="couverture teinte-${x.livre_id % 6}" aria-hidden="true"><img src="${couv(x.livre_id)}" alt="" loading="lazy" onerror="this.remove()"></div><div><a data-lien-critique="${x.livre_id}" href="#">${esc(x.livre_titre || "un livre")}</a><p class="crit-tete"><b>${esc(x.pseudo)}</b> <span class="etoiles-or">${etoiles(x.note)}</span></p></div></div><p>${esc(x.texte.length > 260 ? x.texte.slice(0, 260) + "…" : x.texte)}</p><p class="note-livre">${dateFr(x.cree)}</p></article>`).join("")
           : '<p class="vide">Aucune critique pour l’instant. Choisis un livre ci-dessous et écris la première !</p>';
       } catch { derniers.innerHTML = '<p class="vide">Les critiques ne sont pas disponibles pour le moment.</p>'; }
     } else derniers.innerHTML = '<p class="vide">Les critiques ne sont pas disponibles pour le moment.</p>';

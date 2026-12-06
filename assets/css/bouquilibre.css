@@ -626,3 +626,85 @@ mark.clignote{animation:clignote .5s 3}
 @media(max-width:520px){.ll-couv .coeur-carte{top:calc(100px * 1.5 - 46px)}}
 .tampon.cache{display:none}
 .filtres-critiques .case{white-space:nowrap;align-self:center}
+
+/* Présentation des rayons, de la recherche et des auteurs */
+.carrousel-livres {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(150px, 26%, 205px);
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: .3rem .2rem 1rem;
+}
+.carrousel-livres > .carte-livre { scroll-snap-align: start; }
+.carrousel-commandes { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.carrousel-commandes .bouton { min-width: 44px; min-height: 44px; padding: .35rem; }
+.chiffres-accueil { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.chiffres-accueil > div {
+  display: grid;
+  align-content: center;
+  gap: .3rem;
+  border: 1px solid var(--lilas-bord);
+  transform: none;
+}
+.chiffres-accueil > div:nth-child(2) { border-radius: 2rem 2rem .6rem .6rem; background: var(--creme); }
+.chiffres-accueil > div:nth-child(3) { border-style: dashed; background: var(--lilas); }
+.chiffres-accueil > div:nth-child(4) { border-radius: .6rem 2rem 2rem .6rem; background: var(--rose); }
+.chiffres-accueil img { width: 40px; height: 40px; object-fit: contain; }
+.chiffres-accueil a { color: var(--prune); font-weight: 750; }
+.etapes > a {
+  display: grid;
+  gap: .4rem;
+  padding: .8rem;
+  border: 1px solid var(--lilas-bord);
+  border-radius: 18px;
+  background: white;
+  color: var(--prune-fonce);
+  text-decoration: none;
+}
+.etapes > a:hover b { text-decoration: underline; }
+.etapes > a img { width: 100%; aspect-ratio: 2.3; height: auto; object-fit: cover; border-radius: 12px; }
+.etapes > a span { color: var(--gris); }
+.page-recherche #resultats > .carte-livre,
+.page-critiques .carte-critique {
+  border: 2px solid var(--prune);
+  background: var(--lilas);
+}
+.page-critiques .carte-critique:nth-child(even) { background: var(--creme); }
+.page-critiques .carte-critique .carte-couv { align-self: start; }
+.page-critiques .liste-critiques-large .critique { border: 1px solid var(--lilas-bord); background: white; }
+.page-critiques .crit-livre { display: grid; grid-template-columns: 2.8rem 1fr; gap: .7rem; }
+.page-critiques .crit-livre .couverture { min-width: 0; width: 100%; }
+.lettre ul { columns: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .65rem; }
+.lettre li { padding: 0; }
+.lettre li a {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 2.15rem minmax(0, 1fr);
+  column-gap: .55rem;
+  align-items: center;
+  padding: .65rem;
+  border: 1.5px solid var(--lilas-bord);
+  border-radius: 14px;
+  background: white;
+  color: var(--prune-fonce);
+  text-decoration: none;
+}
+.lettre li a:hover strong { text-decoration: underline; }
+.lettre li small { grid-column: 2; color: var(--gris); }
+.lettre li .auteur-initiale {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--lilas);
+  color: var(--prune-fonce);
+  font-weight: 800;
+}
+.admin-espace form { display: grid; justify-items: start; gap: .8rem; }
+.admin-espace label { display: grid; gap: .45rem; }
+.admin-espace input { font: inherit; max-width: 100%; padding: .5rem; border: 1px solid var(--lilas-bord); border-radius: .4rem; }
+.admin-espace li { margin: .5rem 0; }
+.admin-espace li .bouton { margin-left: .55rem; }
