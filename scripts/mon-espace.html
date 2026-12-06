@@ -1,0 +1,136 @@
+<nav class="fil" aria-label="Fil d’Ariane"><a href="index.html">Accueil</a> / <span aria-current="page">Mon espace</span></nav>
+<header class="espace-banniere">
+  <div class="espace-gauche">
+    <img class="espace-photo" src="assets/images/decor/carnet-studieux.jpg" alt="">
+    <h1 class="espace-titre">Mon <span>espace</span></h1>
+    <div class="espace-actions"><a class="bouton bouton-plein" href="#surlignages">Ouvrir mon carnet ↓</a><button class="bouton" data-installer hidden>Installer Bouquilibre</button></div>
+  </div>
+  <img class="espace-droite" src="assets/images/stickers/bn-assise-livres.webp" alt="">
+</header>
+
+<div class="espace-accueil" data-vue="accueil">
+  <section class="tuiles-bloc">
+    <h2 class="titre-rayon">Mon carnet</h2>
+    <div class="tuiles">
+      <a class="tuile" href="#surlignages"><img src="assets/images/objets/surligneur.svg" alt=""><span><b>Surlignages</b><small>Tes passages en couleur</small></span><em data-compteur="surlignages"></em></a>
+      <a class="tuile" href="#annotations"><img src="assets/images/objets/annotation.svg" alt=""><span><b>Annotations</b><small>Tes notes dans la marge</small></span><em data-compteur="annotations"></em></a>
+      <a class="tuile" href="#fiches"><img src="assets/images/objets/fiches.svg" alt=""><span><b>Fiches</b><small>Tes fiches de lecture</small></span><em data-compteur="fiches"></em></a>
+      <a class="tuile" href="#journaux"><img src="assets/images/objets/journal.svg" alt=""><span><b>Journaux</b><small>Tes pages de journal</small></span><em data-compteur="journaux"></em></a>
+      <a class="tuile" href="#favoris"><img src="assets/images/objets/sticker-coeur.svg" alt=""><span><b>Favoris</b><small>Les livres marqués d’un cœur</small></span><em data-compteur="favoris"></em></a>
+      <a class="tuile" href="#listes"><img src="assets/images/objets/archives.svg" alt=""><span><b>Listes</b><small>Tes étagères à toi</small></span><em data-compteur="listes"></em></a>
+    </div>
+  </section>
+  <section class="tuiles-bloc">
+    <h2 class="titre-rayon">Mes lectures</h2>
+    <div class="tuiles">
+      <a class="tuile" href="#lectures"><img src="assets/images/objets/livre-ouvert.svg" alt=""><span><b>Lectures en cours</b><small>Reprendre où tu t’es arrêtée</small></span><em data-compteur="lectures"></em></a>
+      <a class="tuile" href="recherche.html"><img src="assets/images/objets/loupe.svg" alt=""><span><b>Livres</b><small>Chercher et lire</small></span></a>
+      <a class="tuile" href="#chercher"><img src="assets/images/objets/questions.svg" alt=""><span><b>Rechercher</b><small>Dans toutes mes notes</small></span></a>
+      <a class="tuile" href="#sauvegardes"><img src="assets/images/objets/archives.svg" alt=""><span><b>Sauvegardes</b><small>Exporter ou importer mon carnet</small></span></a>
+    </div>
+  </section>
+  <section class="encart-coin">
+    <div>
+      <p class="surtitre">✦ Ton petit coin de lecture</p>
+      <h2>Les histoires passent.<br><em>Les souvenirs restent.</em></h2>
+      <p>Un espace rien qu’à toi, pour collectionner tes passages préférés, garder tes pensées et retrouver le fil de tes lectures. Tout reste sur ton appareil, sans compte.</p>
+    </div>
+    <img src="assets/images/decor/lecture-rose.jpg" alt="">
+  </section>
+</div>
+
+<section class="espace-vue" data-vue="surlignages" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/surligneur.svg" alt="">Mes surlignages</h2>
+  <div class="vue-filtres"><select data-filtre-livre aria-label="Livre"><option value="">Tous les livres</option></select>
+    <div class="pastilles-filtre"><button class="actif" data-filtre-couleur="">Toutes</button><button data-filtre-couleur="rose" class="pastille c-rose" aria-label="Rose"></button><button data-filtre-couleur="jaune" class="pastille c-jaune" aria-label="Jaune"></button><button data-filtre-couleur="vert" class="pastille c-vert" aria-label="Vert"></button><button data-filtre-couleur="bleu" class="pastille c-bleu" aria-label="Bleu"></button><button data-filtre-couleur="lilas" class="pastille c-lilas" aria-label="Lilas"></button><button data-filtre-couleur="abricot" class="pastille c-abricot" aria-label="Abricot"></button></div></div>
+  <div class="vue-liste" data-liste="surlignages"></div>
+</section>
+
+<section class="espace-vue" data-vue="annotations" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/annotation.svg" alt="">Mes annotations</h2>
+  <div class="vue-liste" data-liste="annotations"></div>
+</section>
+
+<section class="espace-vue" data-vue="fiches" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/fiches.svg" alt="">Mes fiches de lecture</h2>
+  <div class="vue-liste" data-liste="fiches"></div>
+</section>
+
+<section class="espace-vue" data-vue="fiche" hidden>
+  <a class="retour-espace" href="#fiches">‹ Mes fiches</a>
+  <div class="fiche-edition">
+    <h2 class="vue-titre"><img src="assets/images/objets/fiches.svg" alt="">Fiche de lecture</h2>
+    <p class="fiche-livre" data-fiche-livre></p>
+    <div class="fiche-champs">
+      <label>Ma note<span class="etoiles" data-etoiles role="radiogroup" aria-label="Ma note"><button data-etoile="1">★</button><button data-etoile="2">★</button><button data-etoile="3">★</button><button data-etoile="4">★</button><button data-etoile="5">★</button></span></label>
+      <label>Statut<select data-champ="statut"><option value="">—</option><option>À lire</option><option>En cours</option><option>Lu</option><option>Abandonné</option></select></label>
+      <label>Commencé le<input type="date" data-champ="debut"></label>
+      <label>Terminé le<input type="date" data-champ="fin"></label>
+      <label class="large">Les personnages<textarea data-champ="personnages" rows="3" placeholder="Qui sont-ils, que veulent-ils ?"></textarea></label>
+      <label class="large">L’histoire en quelques lignes<textarea data-champ="resume" rows="4" placeholder="Raconte l’histoire avec tes mots."></textarea></label>
+      <label class="large">Ce que j’en pense<textarea data-champ="avis" rows="4" placeholder="Ce qui t’a plu, ce qui t’a moins plu…"></textarea></label>
+      <label class="large">Ma citation préférée<textarea data-champ="citation" rows="2"></textarea></label>
+    </div>
+    <p class="enregistre" data-enregistre>Enregistré automatiquement sur cet appareil.</p>
+    <div class="fiche-boutons"><a class="bouton" data-lien-livre href="#">Voir le livre</a><button class="bouton" data-imprimer-fiche>Imprimer / PDF</button></div>
+  </div>
+</section>
+
+<section class="espace-vue" data-vue="journaux" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/journal.svg" alt="">Mes journaux</h2>
+  <div class="vue-liste" data-liste="journaux"></div>
+</section>
+
+<section class="espace-vue" data-vue="journal" hidden>
+  <a class="retour-espace" href="#journaux">‹ Mes journaux</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/journal.svg" alt="">Journal de lecture</h2>
+  <p class="fiche-livre" data-journal-livre></p>
+  <form class="journal-nouveau" data-journal-form><textarea rows="4" placeholder="Aujourd’hui, j’ai lu… J’ai ressenti… Je me demande…" required></textarea><button class="bouton bouton-plein">Ajouter cette page</button></form>
+  <div class="vue-liste" data-liste="journal"></div>
+</section>
+
+<section class="espace-vue" data-vue="favoris" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/sticker-coeur.svg" alt="">Mes favoris</h2>
+  <div class="grille-livres" data-liste="favoris"></div>
+</section>
+
+<section class="espace-vue" data-vue="listes" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/archives.svg" alt="">Mes listes</h2>
+  <form class="nouvelle-liste" data-nouvelle-liste><input type="text" placeholder="Nom de la nouvelle liste (ex. Été 2027)" required maxlength="60" aria-label="Nom de la liste"><button class="bouton bouton-plein">Créer la liste</button></form>
+  <div class="etageres" data-liste="listes"></div>
+</section>
+
+<section class="espace-vue" data-vue="liste" hidden>
+  <a class="retour-espace" href="#listes">‹ Mes listes</a>
+  <div class="liste-tete"><h2 class="vue-titre" data-liste-nom></h2><div><button class="bouton" data-renommer-liste>Renommer</button> <button class="bouton" data-supprimer-liste>Supprimer la liste</button></div></div>
+  <div class="grille-livres" data-liste="liste"></div>
+</section>
+
+<section class="espace-vue" data-vue="lectures" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/livre-ouvert.svg" alt="">Lectures en cours</h2>
+  <div class="liste-perso" data-liste="lectures"></div>
+</section>
+
+<section class="espace-vue" data-vue="chercher" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/questions.svg" alt="">Rechercher dans mes notes</h2>
+  <input type="search" data-chercher-notes placeholder="Un mot, un personnage, une idée…" aria-label="Rechercher dans mes notes">
+  <div class="vue-liste" data-liste="chercher"></div>
+</section>
+
+<section class="espace-vue" data-vue="sauvegardes" hidden>
+  <a class="retour-espace" href="#">‹ Mon espace</a>
+  <h2 class="vue-titre"><img src="assets/images/objets/archives.svg" alt="">Sauvegardes</h2>
+  <div class="prose">
+    <p>Ton carnet est enregistré dans ce navigateur, sur cet appareil. Pour le garder en sécurité ou le passer sur ton téléphone, exporte-le puis importe le fichier sur l’autre appareil.</p>
+    <p><button class="bouton bouton-plein" data-exporter>Exporter mon carnet</button> <label class="bouton">Importer un carnet<input type="file" accept="application/json" data-importer hidden></label></p>
+    <p class="petit">L’import ajoute les éléments du fichier à ton carnet actuel, sans rien effacer.</p>
+  </div>
+</section>
