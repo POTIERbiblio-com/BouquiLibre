@@ -29,6 +29,7 @@ import sys
 import time
 import unicodedata
 import urllib.request
+from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -76,6 +77,8 @@ def telecharger(url: str, essais: int = 4, delai: float = 2.0, timeout: int = 30
                 return data
         except Exception as exc:  # réseau capricieux : on réessaie
             derniere = exc
+            if isinstance(exc, HTTPError) and exc.code in {404, 410}:
+                break
             if i + 1 < essais:
                 time.sleep(delai * (i + 1))
     raise RuntimeError(f"Téléchargement impossible : {url} ({derniere})")
