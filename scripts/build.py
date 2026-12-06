@@ -280,7 +280,8 @@ def sommaire(blocs: list[tuple[str, str]]) -> list[dict]:
     for c in chapitres:
         if len(c["debut"]) > 260:
             c["debut"] = c["debut"][:260].rsplit(" ", 1)[0] + "…"
-    return [c for c in chapitres if c["mots"] > 30 or len(chapitres) < 60]
+    gardes = [c for c in chapitres if c["mots"] > 30]
+    return gardes if len(gardes) >= 2 else chapitres
 
 
 def blocs_en_html(blocs: list[tuple[str, str]]) -> str:
