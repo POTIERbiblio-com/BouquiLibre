@@ -91,7 +91,12 @@ class Construction(unittest.TestCase):
             self.assertIn("Ouvrir le PDF", accueil)
             self.assertTrue((Path(d) / "administration.html").exists())
             self.assertTrue((Path(d) / "sitemap.xml").exists())
-            self.assertTrue(any((Path(d) / "lire").iterdir()))
+            import gzip
+            dossier_liseuse = Path(d) / "lire"
+            liseuse = next(dossier_liseuse.glob("*.html"))
+            texte = liseuse.with_suffix(".bql")
+            self.assertIn(f'data-texte-src="{texte.name}"', liseuse.read_text())
+            self.assertIn('data-p=', gzip.decompress(texte.read_bytes()).decode())
             self.assertGreater(nb, len(livres))
 
 

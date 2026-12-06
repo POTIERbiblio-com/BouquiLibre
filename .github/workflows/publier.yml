@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   construire:
@@ -39,6 +39,14 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Construire le site
         run: python3 scripts/build.py
+      - name: Vérifier la taille de publication
+        run: |
+          taille=$(du -sb _site | cut -f1)
+          echo "Taille du site : ${taille} octets"
+          if [ "$taille" -gt 1000000000 ]; then
+            echo "::error::Le site dépasse la limite de taille de GitHub Pages."
+            exit 1
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

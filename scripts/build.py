@@ -31,6 +31,7 @@ import unicodedata
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from posixpath import dirname, join, normpath
 from urllib.parse import unquote
@@ -48,6 +49,8 @@ ANNEE = dt.date.today().year
 ANNEE_MORT_MAX = ANNEE - 71
 UA = {"User-Agent": "Bouquilibre/1.0 (+%s)" % SITE_URL}
 MIROIR_GUTENBERG = "https://gutenberg.pglaf.org/cache/epub"
+NB_CLASSIQUES = 300
+TAILLE_TEXTE_COMPLEMENTAIRE = 220 * 1024
 
 
 # ---------------------------------------------------------------- utilitaires
@@ -751,7 +754,7 @@ def page_livre(l: dict, ctx: dict) -> str:
                 description, corps, jsonld=jsonld, classe="page-livre", image=l["couverture"])
 
 
-def page_liseuse(l: dict, ctx: dict, blocs: list) -> str:
+def page_liseuse(l: dict, ctx: dict) -> str:
     r = "../"
     chapitres = ctx["sommaires"].get(l["id"], [])
     pdf = ctx["pdfs"].get(l["id"])
@@ -801,7 +804,9 @@ def page_liseuse(l: dict, ctx: dict, blocs: list) -> str:
   </aside>
   <article class="liseuse-texte" lang="fr">
     <header><p class="surtitre">{e(", ".join(l['auteurs']))}</p><h1>{e(l['titre'])}</h1></header>
-    {blocs_en_html(blocs)}
+    <div data-texte-src="{l['slug']}.bql" aria-busy="true"><p role="status">Chargement du texte…</p>
+      <noscript><p><a href="{e(l['formats']['html'])}">Lire l’édition source</a></p></noscript>
+    </div>
     <p class="liseuse-fin">Fin. <a href="{r}livre/{l['slug']}.html">Retour à la fiche</a> · Texte issu du <a href="{e(l['source'])}" rel="noopener">Projet Gutenberg</a>.</p>
   </article>
   {f'<div class="liseuse-pdf" hidden data-pdf="{r}pdf/{l["slug"]}.pdf" data-pdfjs="{r}assets/js/pdfjs/"><div class="pdf-barre"><button data-zoom="-1" aria-label="Dézoomer">−</button><span class="pdf-page">…</span><button data-zoom="1" aria-label="Zoomer">+</button></div><div class="pdf-pages"></div><p class="aide-pdf">PDF mis en page par Bouquilibre · <a href="{r}pdf/{l["slug"]}.pdf" download>télécharger</a>. Les surlignages et notes se font dans le mode Texte.</p></div>' if pdf else ''}
@@ -850,8 +855,8 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
         for l in livres:
             if l["id"] not in lisibles:
                 continue
-            f = cache_pdf / f"{l['id']}.pdf"
-            meta = cache_pdf / f"{l['id']}.pages"
+            f = cache_pdf / f"{l['id']}-compact.pdf"
+            meta = f.with_suffix(".pages")
             try:
                 if not f.exists() or not meta.exists():
                     nb = generer_pdf(f, l["titre"], ", ".join(l["auteurs"]) or "Anonyme", decoupes[l["id"]], l["source"])
@@ -870,7 +875,9 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
     for l in livres:
         site.ecrire(f"livre/{l['slug']}.html", page_livre(l, ctx))
         if l["id"] in lisibles:
-            site.ecrire(f"lire/{l['slug']}.html", page_liseuse(l, ctx, decoupes[l["id"]]))
+            site.ecrire(f"lire/{l['slug']}.html", page_liseuse(l, ctx))
+            contenu = blocs_en_html(decoupes[l["id"]]).encode("utf-8")
+            (sortie / "lire" / f"{l['slug']}.bql").write_bytes(gzip.compress(contenu, mtime=0))
 
     # ---------- genres et sous-genres
     def carte_sous_genre(g: dict, sg: str, nb: int, r: str, i: int) -> str:
@@ -1166,11 +1173,10 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 <h2>Sources</h2>
 <p>Textes, EPUB et Kindle : <a href="https://www.gutenberg.org/">Projet Gutenberg</a>. Résumés : <a href="https://fr.wikipedia.org/">Wikipédia</a>. Mise à jour du catalogue : {dt.date.today().strftime('%d/%m/%Y')}.</p>
 <h2 id="mentions">Mentions légales</h2>
-<p>Site personnel et non commercial réalisé par Julie Potier, hébergé par GitHub Pages (GitHub Inc.). Aucune donnée personnelle n’est collectée. La mesure d’audience, si elle est active, utilise GoatCounter, sans cookie.</p>
+<p>Site personnel et non commercial réalisé par Julie Potier, hébergé par GitHub Pages (GitHub Inc.). Le compteur d’audience agrège les sessions par jour. Un marqueur temporaire reste dans l’onglet pour ne compter qu’une seule session. Les recherches et lectures sont agrégées par livre, sans conserver le texte de la recherche.</p>
 </div>""", actif=""))
 
     # ---------- accueil
-    populaires = [l for l in livres if l["populaire"]][:12]
     lisibles_pop = []
     auteurs_vus = set()
     for l in livres:
@@ -1183,7 +1189,8 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 
     def carrousel(identifiant, titre, selection, lien=""):
         cartes = "".join(carte_livre(l, "", l["id"] in pdfs, ouvrir_pdf=identifiant == "lire-ici") for l in selection)
-        return f"""<section class="rayon" aria-labelledby="{identifiant}-titre">
+        cacher = " hidden" if not selection else ""
+        return f"""<section class="rayon" aria-labelledby="{identifiant}-titre"{cacher}>
   <div class="rayon-tete">
     <h2 class="titre-rayon" id="{identifiant}-titre">{titre}</h2>
     <div class="carrousel-commandes">{lien}
@@ -1211,15 +1218,8 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
   <div><b>0 €</b><a href="a-propos.html#droits">Voir les sources et les droits</a></div>
 </section>
 {carrousel("lire-ici", "Ouvre un livre en PDF", lisibles_pop, '<a class="voir-tout" href="recherche.html?pdf=1">Tous les PDF ›</a>') if lisibles_pop else ""}
-{carrousel("les-plus-lus", "Les plus lus sur le Projet Gutenberg", populaires) if populaires else ""}
-<section class="rayon" id="recherches-populaires" hidden aria-labelledby="titre-recherches-populaires">
-  <div class="rayon-tete"><h2 class="titre-rayon" id="titre-recherches-populaires">Les livres les plus recherchés</h2>
-    <div class="carrousel-commandes"><button class="bouton" type="button" data-defile="-1" aria-controls="recherches-livres" aria-label="Livres précédents">←</button>
-    <button class="bouton" type="button" data-defile="1" aria-controls="recherches-livres" aria-label="Livres suivants">→</button></div>
-  </div>
-  <div class="carrousel-livres" id="recherches-livres" tabindex="0" aria-labelledby="titre-recherches-populaires"></div>
-  <p class="credit">Classement selon les livres ouverts depuis les résultats de recherche Bouquilibre.</p>
-</section>
+{carrousel("les-plus-lus", "Les plus lus", [])}
+{carrousel("recherches-livres", "Les livres les plus recherchés", [])}
 <section class="comment">
   <h2 class="titre-rayon">Comment ça marche ?</h2>
   <div class="etapes">
@@ -1291,32 +1291,45 @@ def main():
         except (RuntimeError, ValueError, KeyError) as exc:
             print(f"  priorités indisponibles : {exc}", flush=True)
 
-    for l in sorted(livres, key=lambda l: l["id"] not in priorites):
-        if len(textes) >= a.nb_lisibles:
-            break
-        if a.textes:
+    classiques = {l["id"] for l in livres[:NB_CLASSIQUES]} | priorites
+    if a.textes:
+        for l in livres:
+            if len(textes) >= a.nb_lisibles:
+                break
             f = Path(a.textes) / f"{l['id']}.txt"
             if f.exists():
                 textes[l["id"]] = nettoyer_texte(f.read_text(encoding="utf-8"))
-            continue
-        if a.offline:
-            break
-        f = cache / f"{l['id']}.txt"
-        try:
-            if not f.exists():
-                cache.mkdir(exist_ok=True)
-                source = texte_source(l["id"])
-                if len(nettoyer_texte(source)) <= 500:
-                    continue
-                temp = f.with_suffix(".tmp")
-                temp.write_text(source, encoding="utf-8")
-                temp.replace(f)
-                time.sleep(0.5)
-            t = nettoyer_texte(f.read_text(encoding="utf-8"))
-            if len(t) > 500:
-                textes[l["id"]] = t
-        except Exception as exc:
-            print(f"  texte {l['id']} ignoré : {exc}", flush=True)
+    elif not a.offline:
+        cache.mkdir(exist_ok=True)
+        def charger_texte(bid):
+            f = cache / f"{bid}.txt"
+            try:
+                if not f.exists():
+                    source = texte_source(bid)
+                    if len(nettoyer_texte(source)) <= 500:
+                        return None
+                    temp = f.with_suffix(".tmp")
+                    temp.write_text(source, encoding="utf-8")
+                    temp.replace(f)
+                    time.sleep(0.5)
+                texte = nettoyer_texte(f.read_text(encoding="utf-8"))
+                if len(texte) > 500 and (bid in classiques or len(texte.encode("utf-8")) <= TAILLE_TEXTE_COMPLEMENTAIRE):
+                    return texte
+            except Exception as exc:
+                print(f"  texte {bid} ignoré : {exc}", flush=True)
+            return None
+
+        ids = [l["id"] for l in sorted(livres, key=lambda l: l["id"] not in classiques)]
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for i in range(0, len(ids), 24):
+                if len(textes) >= a.nb_lisibles:
+                    break
+                lot = ids[i:i + 24]
+                for bid, texte in zip(lot, pool.map(charger_texte, lot)):
+                    if texte and len(textes) < a.nb_lisibles:
+                        textes[bid] = texte
+                if i % 120 == 96:
+                    print(f"  {len(textes)} textes prêts après examen de {i + len(lot)} titres", flush=True)
     print(f"  {len(textes)} textes prêts", flush=True)
 
     print("3/5 Résumés Wikipédia…", flush=True)

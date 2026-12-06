@@ -134,26 +134,45 @@
       rayon.scrollBy({ left: Number(boutonDefile.dataset.defile) * rayon.clientWidth, behavior: comportement });
     });
   });
-  const recherchesPopulaires = $("#recherches-populaires");
-  if (recherchesPopulaires) {
-    document.addEventListener("bql-recherches-populaires", async (event) => {
-      try {
-        const d = await chargerIndex();
-        const parId = new Map(d.map((l) => [l.id, l]));
-        const livres = event.detail.map((id) => parId.get(String(id))).filter(Boolean);
-        if (!livres.length) return;
-        $("#recherches-livres").innerHTML = livres.map(carte).join("");
-        recherchesPopulaires.hidden = false;
-        window.majCoeurs?.();
-      } catch {
-        // Le reste de l’accueil est disponible sans le classement.
-      }
-    });
-  }
+  document.addEventListener("bql-classement", async (event) => {
+    const { classement, ids } = event.detail;
+    const rayon = document.getElementById(classement);
+    if (!rayon) return;
+    try {
+      const parId = new Map((await chargerIndex()).map((l) => [l.id, l]));
+      const livres = ids.map((id) => parId.get(String(id))).filter(Boolean).slice(0, 12);
+      if (!livres.length) return;
+      rayon.innerHTML = livres.map(carte).join("");
+      rayon.closest("section").hidden = false;
+      window.majCoeurs?.();
+    } catch {
+      // Les autres rayons restent accessibles.
+    }
+  });
 
   /* ---------- liseuse annotée ---------- */
   const liseuse = $(".liseuse");
-  if (liseuse) initLiseuse(liseuse);
+  if (liseuse) chargerLiseuse(liseuse);
+
+  async function chargerLiseuse(zone) {
+    const texte = $("[data-texte-src]", zone);
+    if (texte) {
+      try {
+        const rep = await fetch(texte.dataset.texteSrc);
+        if (!rep.ok || !rep.body) throw new Error("Texte indisponible");
+        texte.innerHTML = await new Response(rep.body.pipeThrough(new DecompressionStream("gzip"))).text();
+      } catch {
+        const lien = $(".liseuse-fin a:last-child", zone).cloneNode(true);
+        lien.textContent = "Lire l’édition source";
+        const message = document.createElement("p");
+        message.append("Le texte intégré ne s’est pas chargé. ", lien);
+        texte.replaceChildren(message);
+      } finally {
+        texte.removeAttribute("aria-busy");
+      }
+    }
+    initLiseuse(zone);
+  }
 
   function initLiseuse(L) {
     const livre = { id: String(L.dataset.id), titre: L.dataset.titreLivre, auteur: L.dataset.auteurLivre, lien: L.dataset.lien };

@@ -34,12 +34,14 @@ def _polices():
 def generer_pdf(chemin: Path, titre: str, auteur: str, blocs: list[tuple[str, str]], source: str) -> int:
     """blocs : liste de (type, texte) avec type 'h' (chapitre), 'p' (paragraphe) ou 'v' (vers).
     Renvoie le nombre de pages."""
+    from reportlab import rl_config
     from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
     from reportlab.lib.pagesizes import A5
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
     from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
 
+    rl_config.useA85 = 0
     _polices()
     corps = ParagraphStyle("corps", fontName="Serif", fontSize=10.5, leading=15, alignment=TA_JUSTIFY,
                            firstLineIndent=12, spaceAfter=4)

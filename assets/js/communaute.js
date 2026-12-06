@@ -43,12 +43,23 @@
         garder(cle, "");
       });
     });
-    if ($("#recherches-populaires")) {
-      lire("bql_recherches?select=livre_id&order=ouvertures.desc,livre_id.asc&limit=36")
-        .then((lignes) => document.dispatchEvent(new CustomEvent("bql-recherches-populaires", {
-          detail: lignes.map((ligne) => ligne.livre_id),
-        })))
-        .catch(() => {});
+    const afficherClassement = (classement, requete) => {
+      if (!document.getElementById(classement)) return;
+      lire(requete).then((lignes) => document.dispatchEvent(new CustomEvent("bql-classement", {
+        detail: { classement, ids: lignes.map((ligne) => ligne.livre_id) },
+      }))).catch(() => {});
+    };
+    afficherClassement("recherches-livres", "bql_recherches?select=livre_id&order=ouvertures.desc,livre_id.asc&limit=36");
+    afficherClassement("les-plus-lus", "bql_compteurs?select=livre_id&lectures=gt.0&order=lectures.desc,livre_id.asc&limit=36");
+
+    try {
+      const cle = "bql-session-comptee";
+      if (!sessionStorage.getItem(cle)) {
+        sessionStorage.setItem(cle, "1");
+        rpc("bql_compter_session", {}, true).catch(() => sessionStorage.removeItem(cle));
+      }
+    } catch {
+      // Le stockage de session peut être désactivé.
     }
   }
 

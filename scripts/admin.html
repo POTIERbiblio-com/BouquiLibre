@@ -3,9 +3,11 @@
 <section class="encart admin-espace">
   <form data-admin-connexion>
     <label>Adresse du compte administrateur<input name="email" type="email" autocomplete="email" required></label>
-    <button class="bouton bouton-plein">Recevoir un lien de connexion</button>
+    <label>Mot de passe Bouquinote<input name="motDePasse" type="password" autocomplete="current-password" required></label>
+    <button class="bouton bouton-plein">Me connecter</button>
   </form>
   <div data-admin-outils hidden>
+    <p data-admin-audience hidden></p>
     <form data-admin-ajouter>
       <label>Numéro de l’ouvrage sur le Projet Gutenberg<input name="livre" type="number" step="1" min="1" max="2147483647" required></label>
       <p>Le numéro se trouve à la fin de l’adresse de la fiche Gutenberg. Le prochain build vérifie les droits et génère le PDF si le texte est disponible.</p>
@@ -17,4 +19,4 @@
   </div>
   <p role="status" data-admin-etat></p>
 </section>
-<script src="assets/js/admin.js" defer></script>
+<script type="module" src="assets/js/admin.js"></script>
