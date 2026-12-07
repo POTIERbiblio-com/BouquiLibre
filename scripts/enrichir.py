@@ -17,6 +17,8 @@ import urllib.parse
 from pathlib import Path
 
 POLICES = Path(__file__).resolve().parent / "polices"
+# nombre maximal de nouvelles requêtes Wikipédia par construction (le reste suit aux mises à jour suivantes)
+MAX_NOUVEAUX_PAR_PASSAGE = 700
 
 
 # ------------------------------------------------------------------------ PDF
@@ -188,6 +190,8 @@ def enrichir_resumes(telecharger, livres: list[dict], cache: Path, maxi: int) ->
     choisis = livres[:maxi] + [l for l in livres[maxi:] if l.get("frwiki")]
     for l in choisis:
         cle = str(l["id"])
+        if cle not in deja and nouveaux >= MAX_NOUVEAUX_PAR_PASSAGE:
+            continue  # le reste sera cherché lors des prochaines mises à jour
         if cle not in deja:
             if l.get("frwiki"):
                 deja[cle] = resume_par_article(telecharger, l["frwiki"])
@@ -240,6 +244,8 @@ def enrichir_bios(telecharger, auteurs: list[tuple[str, object, object]], cache:
     deja = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     sortie, nouveaux = {}, 0
     for nom, naissance, mort in auteurs[:maxi]:
+        if nom not in deja and nouveaux >= MAX_NOUVEAUX_PAR_PASSAGE:
+            continue
         if nom not in deja:
             deja[nom] = bio_wikipedia(telecharger, nom, naissance, mort)
             nouveaux += 1
