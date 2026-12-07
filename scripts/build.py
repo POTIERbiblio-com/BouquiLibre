@@ -28,6 +28,7 @@ import shutil
 import sys
 import time
 import unicodedata
+import urllib.parse
 import urllib.request
 from urllib.error import HTTPError
 import xml.etree.ElementTree as ET
@@ -220,6 +221,9 @@ def normaliser(brut: list[dict]) -> tuple[list[dict], dict]:
                 "html": f"https://www.gutenberg.org/ebooks/{bid}.html.images",
             },
             "source": f"https://www.gutenberg.org/ebooks/{bid}",
+            "source_nom": "Projet Gutenberg",
+            "source_libelle": f"Projet Gutenberg n°{bid}",
+            "annee": None, "pages": None, "qid": None, "frwiki": None, "scan": None,
         })
     return livres, rejets
 
@@ -236,6 +240,8 @@ def nettoyer_texte(brut: str) -> str:
     m1, m2 = DEBUT.search(brut), FIN.search(brut)
     corps = brut[m1.end() if m1 else 0: m2.start() if m2 else len(brut)]
     corps = corps.replace("\r\n", "\n").strip()
+    # export Wikisource : on retire la notice finale
+    corps = re.split(r"\n\s*(À propos de cette édition électronique|About this digital edition)", corps)[0].strip()
     return corps
 
 
@@ -385,7 +391,7 @@ def analytics() -> str:
             f'async src="//gc.zgo.at/count.js"></script>')
 
 
-NAV = [("index.html", "Accueil"), ("genres.html", "Genres"), ("auteurs.html", "Auteurs"),
+NAV = [("index.html", "Accueil"), ("genres.html", "Genres"), ("auteurs.html", "Auteurs"), ("questions.html", "Questions"),
        ("recherche.html", "Chercher un livre"), ("critiques.html", "Critiques"),
        ("proposer-un-livre.html", "Proposer un livre"), ("mon-espace.html", "Mon espace")]
 
@@ -443,7 +449,7 @@ def page(chemin: str, titre: str, description: str, corps: str, *, actif: str = 
     <div><p class="pied-titre">Mon carnet</p><a href="{r}mon-espace.html">Mon espace</a><a href="{r}mon-espace.html#favoris">Mes favoris</a><a href="{r}mon-espace.html#listes">Mes listes</a></div>
     <div><p class="pied-titre">Le projet</p><a href="{r}critiques.html">Critiques</a><a href="{r}proposer-un-livre.html">Proposer un livre</a><a href="{r}a-propos.html">À propos et méthode</a><a href="{r}a-propos.html#droits">Domaine public</a><a href="{r}a-propos.html#mentions">Mentions légales</a></div>
   </div>
-  <p class="pied-note">Textes issus du Projet Gutenberg, vérifiés selon la règle française des 70 ans. Résumés issus de Wikipédia (CC BY-SA). Site créé par Julie Potier.</p>
+  <p class="pied-note">Textes issus du Projet Gutenberg et de Wikisource, vérifiés selon la règle française des 70 ans. Résumés issus de Wikipédia (CC BY-SA). Site créé par Julie Potier.</p>
 </footer>
 <div class="toast" role="status" aria-live="polite"></div>
 <script src="{r}assets/js/carnet.js?v={VERSION}"></script>
@@ -455,10 +461,18 @@ def page(chemin: str, titre: str, description: str, corps: str, *, actif: str = 
 """
 
 
+def img_couv(l: dict, alt: str = "", paresseux: bool = True) -> str:
+    """Image de couverture, ou rien : la couverture illustrée en CSS (titre + auteur) prend alors le relais."""
+    if not l.get("couverture"):
+        return ""
+    return (f'<img src="{e(l["couverture"])}" alt="{e(alt)}"{" loading=" + chr(34) + "lazy" + chr(34) if paresseux else ""} '
+            f'decoding="async" onerror="this.remove()">')
+
+
 def attributs_livre(l: dict, r: str) -> str:
     """Attributs utilisés par le carnet (favoris, listes, lectures)."""
     return (f'data-id="{l["id"]}" data-titre-livre="{e(l["titre_court"])}" '
-            f'data-auteur-livre="{e(", ".join(l["auteurs"]) or "Anonyme")}" data-lien="livre/{l["slug"]}.html"')
+            f'data-auteur-livre="{e(", ".join(l["auteurs"]) or "Anonyme")}" data-lien="livre/{l["slug"]}.html" data-couv="{e(l["couverture"] or "")}"')
 
 
 def boutons_carnet(l: dict, r: str, grand: bool = False) -> str:
@@ -478,33 +492,46 @@ def carte_livre(l: dict, r: str, lisible: bool = False, *, ouvrir_pdf: bool = Fa
     badges = '<span class="badge-format">PDF · à lire ici</span>' if lisible else ""
     if ouvrir_pdf:
         badges = f'<a class="badge-format" href="{r}lire/{l["slug"]}.html#pdf" data-evenement="lire-pdf-{l["id"]}">Ouvrir le PDF</a>'
+    pastilles = "".join(f'<span class="pastille-intitule {c}">{e(t)}</span>' for c, t in badges_livre(l))
     return f"""<article class="carte-livre" data-pop="{l['populaire']}" data-titre="{e(slug(l['titre'], 40))}" data-auteur="{e(slug(l['auteurs'][0].split(' ')[-1] if l['auteurs'] else 'zz', 30))}"{' data-lisible' if lisible else ''}>
   <div class="carte-couv">
     <a href="{r}livre/{l['slug']}.html" class="carte-lien" tabindex="-1" aria-hidden="true">
       <div class="couverture teinte-{teinte}" data-titre="{e(l['titre_court'])}" data-auteur="{e(auteur)}">
-        <img src="{e(l['couverture'])}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
+        {img_couv(l)}
       </div>
     </a>
     {boutons_carnet(l, r)}
   </div>
-  <a href="{r}livre/{l['slug']}.html" class="carte-lien"><h3>{e(l['titre_court'])}</h3></a>
-  <p class="carte-auteur">{e(auteur)}</p>
-  {badges}
-  <a class="etiquette" href="{r}genre/{GENRES[l['genre']]['slug']}/{slug(l['sous_genre'])}.html">{e(l['sous_genre'])}</a>
+  <div class="carte-corps">
+    <a href="{r}livre/{l['slug']}.html" class="carte-lien"><h3>{e(l['titre_court'])}</h3></a>
+    <p class="carte-auteur">{e(auteur)}</p>
+    <div class="pastilles-livre">{pastilles}{badges}</div>
+    <p class="carte-compteur" data-compteur-livre="{l['id']}"><span class="cpt-dl">↓ <b>·</b></span><span class="cpt-note"></span></p>
+    <a class="etiquette sg-{SG_COULEUR[l['sous_genre']]}" href="{r}genre/{GENRES[l['genre']]['slug']}/{slug(l['sous_genre'])}.html">{e(l['sous_genre'])}</a>
+  </div>
 </article>"""
 
 
-def badges_livre(l: dict, ctx: dict) -> list[tuple[str, str]]:
-    """Petits tampons ronds : très recherché, incontournable, pépite rare, à lire ici."""
+CTX: dict = {}
+SG_COULEUR = {sg: i % 12 for i, sg in enumerate(sg for g in GENRES.values() for sg in g["sous_genres"])}
+
+
+def badges_livre(l: dict, ctx: dict | None = None) -> list[tuple[str, str]]:
+    """Intitulés : très recherché (rouge), très rare (orange), nouveauté (jaune), incontournable, à lire ici."""
+    ctx = ctx or CTX
+    if not ctx:
+        return []
     b = []
     rang = ctx["rang"].get(l["id"])
     if rang and rang <= 100:
-        b.append(("t-rose", "Très recherché"))
-    elif rang and rang <= 300 and l["id"] in ctx["resumes"]:
-        b.append(("t-jaune", "Incontournable"))
+        b.append(("t-rouge", "Très recherché"))
     seul_livre = bool(l["auteurs"]) and len(ctx["par_auteur"].get(l["auteurs"][0], [])) == 1
-    if not rang and seul_livre:
-        b.append(("t-lilas", "Pépite rare"))
+    if l["populaire"] <= 2 and seul_livre:
+        b.append(("t-orange", "Très rare"))
+    if l.get("nouveau"):
+        b.append(("t-jaune", "Nouveauté"))
+    if rang and 100 < rang <= 400 and l["id"] in ctx["resumes"]:
+        b.append(("t-rose", "Incontournable"))
     if l["id"] in ctx["pdfs"]:
         b.append(("t-menthe", "À lire ici"))
     return b
@@ -529,13 +556,13 @@ def ligne_livre(l: dict, r: str, ctx: dict) -> str:
             else f'<a class="rond-lire" href="{e(l["formats"]["epub"])}" rel="noopener" data-evenement="telecharger-epub-{l["id"]}" title="Télécharger l’EPUB">EPUB</a>')
     return f"""<article class="ligne-livre" data-pop="{l['populaire']}" data-titre="{e(slug(l['titre'], 40))}" data-auteur="{e(slug(l['auteurs'][0].split(' ')[-1] if l['auteurs'] else 'zz', 30))}" data-siecle="{siecle(l)}"{' data-lisible' if lisible else ''} data-id="{l['id']}">
   <div class="ll-couv">
-    <a href="{r}livre/{l['slug']}.html" tabindex="-1" aria-hidden="true"><div class="couverture teinte-{l['id'] % 6}" data-titre="{e(l['titre_court'])}" data-auteur="{e(auteur)}"><img src="{e(l['couverture'])}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></a>
+    <a href="{r}livre/{l['slug']}.html" tabindex="-1" aria-hidden="true"><div class="couverture teinte-{l['id'] % 6}" data-titre="{e(l['titre_court'])}" data-auteur="{e(auteur)}">{img_couv(l)}</div></a>
     {boutons_carnet(l, r)}
   </div>
   <div class="ll-texte">
     <h3><a href="{r}livre/{l['slug']}.html">{e(l['titre_court'])}</a></h3>
     {tampons(badges_livre(l, ctx))}
-    <a class="ll-rayon" href="{r}genre/{g['slug']}/{slug(l['sous_genre'])}.html"><img src="{r}assets/images/genres/{image_sg}" alt="" loading="lazy">Rayon {e(l['sous_genre'])}</a>
+    <a class="ll-rayon sg-{SG_COULEUR[l['sous_genre']]}" href="{r}genre/{g['slug']}/{slug(l['sous_genre'])}.html"><img src="{r}assets/images/genres/{image_sg}" alt="" loading="lazy">Rayon {e(l['sous_genre'])}</a>
     <p class="ll-auteur">{e(auteur)}</p>
     <p class="ll-meta">{e(nom_siecle(siecle(l)))} · Domaine public</p>
     <span class="ll-fichier">{e(fichiers)}</span>
@@ -605,10 +632,13 @@ def page_livre(l: dict, ctx: dict) -> str:
                 f'<img src="{r}assets/images/objets/livre-ouvert.svg" alt=""><span><b>Lire ici</b><small>Lecteur intégré · surlignage et notes</small></span></a>')
     else:
         lire = (f'<a class="gros-bouton gros-plein" href="{e(l["formats"]["html"])}" rel="noopener" data-evenement="lire-{l["id"]}">'
-                f'<img src="{r}assets/images/objets/livre-ouvert.svg" alt=""><span><b>Lire en ligne</b><small>Sur le site du Projet Gutenberg</small></span></a>')
+                f'<img src="{r}assets/images/objets/livre-ouvert.svg" alt=""><span><b>Lire en ligne</b><small>Sur {e(l["source_nom"])}</small></span></a>')
     if pdf:
         telech = (f'<a class="gros-bouton" href="{r}pdf/{l["slug"]}.pdf" download data-evenement="telecharger-pdf-{l["id"]}">'
                   f'<span class="fleche">↓</span><span><b>Télécharger le PDF</b><small>PDF · {pdf} pages</small></span></a>')
+    elif l["formats"].get("pdf"):
+        telech = (f'<a class="gros-bouton" href="{e(l["formats"]["pdf"])}" rel="noopener" data-evenement="telecharger-pdf-{l["id"]}">'
+                  f'<span class="fleche">↓</span><span><b>Télécharger le PDF</b><small>Mis en page par {e(l["source_nom"])}</small></span></a>')
     else:
         telech = (f'<a class="gros-bouton" href="{e(l["formats"]["epub"])}" rel="noopener" data-evenement="telecharger-epub-{l["id"]}">'
                   f'<span class="fleche">↓</span><span><b>Télécharger l’EPUB</b><small>Liseuses, téléphones, Apple Livres</small></span></a>')
@@ -629,9 +659,13 @@ def page_livre(l: dict, ctx: dict) -> str:
               ("Langue", "Français")]
     if l["traducteurs"]:
         infos.append(("Traduction", e(", ".join(l["traducteurs"]))))
-    infos.append(("Fichiers", e(" · ".join(x for x in [f"PDF · {pdf} pages" if pdf else "", "EPUB", "Kindle", "Texte"] if x))))
+    if l.get("annee"):
+        infos.append(("Parution", str(l["annee"])))
+    if l.get("pages"):
+        infos.append(("Édition d’origine", f'{l["pages"]} pages'))
+    infos.append(("Fichiers", e(" · ".join(x for x in [f"PDF · {pdf} pages" if pdf else ("PDF" if l["formats"].get("pdf") else ""), "EPUB", "Kindle", "Texte"] if x))))
     infos.append(("Droits", '<span class="pastille-libre">Domaine public en France</span>'))
-    infos.append(("Source", f'<a href="{e(l["source"])}" rel="noopener">Projet Gutenberg n°{l["id"]}</a>'))
+    infos.append(("Source", f'<a href="{e(l["source"])}" rel="noopener">{e(l["source_libelle"])}</a>'))
     identite = "".join(f'<div class="id-champ"><span>{e(k)}</span><b>{v}</b></div>' for k, v in infos)
 
     # résumé
@@ -699,7 +733,7 @@ def page_livre(l: dict, ctx: dict) -> str:
     <img class="scene-gauche" src="{r}assets/images/decor/papier-fleuri.jpg" alt="">
     <img class="scene-droite" src="{r}assets/images/genres/{image_sg}" alt="">
     <div class="scene-couv couverture teinte-{l['id'] % 6}" data-titre="{e(l['titre_court'])}" data-auteur="{e(auteur_txt)}">
-      <img src="{e(l['couverture'])}" alt="Couverture de {e(l['titre_court'])}" decoding="async" onerror="this.remove()">
+      {img_couv(l, "Couverture de " + l['titre_court'], paresseux=False)}
     </div>
     <img class="scene-sticker" src="{r}assets/images/objets/sticker-fleur.svg" alt="">
   </div>
@@ -707,7 +741,7 @@ def page_livre(l: dict, ctx: dict) -> str:
   <p class="compteur-fiche" data-compteur-livre="{l['id']}"><span class="cpt-dl">↓ <b>·</b> téléchargements</span><span class="cpt-lu">· <b>·</b> lectures</span><span class="cpt-note"></span></p>
   {tampons(badges_livre(l, ctx), grand=True)}
   {autres_formats}
-  <nav class="aller-a" aria-label="Aller à"><span>Aller à :</span><a href="#identite">Carte d’identité</a><a href="#resume">Résumé</a><a href="#chapitres">Chapitres</a><a href="#critiques">Avis des lecteurs</a><a href="#carnet">Mon carnet</a></nav>
+  <nav class="aller-a" aria-label="Aller à"><span>Aller à :</span><a href="#identite">Carte d’identité</a><a href="#resume">Résumé</a><a href="#chapitres">Chapitres</a><a href="#critiques">Avis des lecteurs</a><a href="#liens">Liens</a><a href="#carnet">Mon carnet</a></nav>
 
   <section class="identite" id="identite">
     <h2><img src="{r}assets/images/objets/medaillon.svg" alt="">Carte d’identité</h2>
@@ -726,6 +760,8 @@ def page_livre(l: dict, ctx: dict) -> str:
   </div>
 
   <section class="fils"><h2>Les fils du livre</h2><div>{fils_html}</div></section>
+
+  {liens_externes(l, resume)}
 
   <section class="bloc-critiques" id="critiques" data-critiques-livre="{l['id']}" data-titre-livre="{e(l['titre_court'])}">
     <div class="critiques-tete"><h2><span class="mot-surligne">Critiques</span> <span class="mot-surligne bleu">des</span> lecteurs</h2><p class="critiques-moyenne" data-moyenne>Aucune critique pour l’instant.</p></div>
@@ -754,7 +790,22 @@ def page_livre(l: dict, ctx: dict) -> str:
     description = (f"Lire et télécharger gratuitement « {l['titre_court']} » de {auteur_txt} : résumé, chapitres, "
                    f"{'PDF, ' if pdf else ''}EPUB et Kindle. {l['sous_genre']}, livre libre de droits.")
     return page(f"livre/{l['slug']}.html", f"{l['titre_court']} – {auteur_txt} | Résumé, PDF gratuit · Bouquilibre",
-                description, corps, jsonld=jsonld, classe="page-livre", image=l["couverture"])
+                description, corps, jsonld=jsonld, classe="page-livre", image=l["couverture"] or None)
+
+
+def liens_externes(l: dict, resume: dict | None) -> str:
+    liens = [(l["source"], f"Lire sur {l['source_nom']}", "Le texte intégral, en ligne")]
+    wp = (resume or {}).get("url") or l.get("frwiki")
+    if wp:
+        liens.append((wp, "Article Wikipédia", "Contexte, histoire et analyse de l’œuvre"))
+    if l.get("qid"):
+        liens.append((f"https://www.wikidata.org/wiki/{l['qid']}", "Fiche Wikidata", "Toutes les données sur cette édition"))
+    if l.get("scan"):
+        liens.append((l["scan"], "Le livre d’origine numérisé", "Les vraies pages de l’édition ancienne"))
+    q = urllib.parse.quote(f"{l['titre_court']} {l['auteurs'][0] if l['auteurs'] else ''}")
+    liens.append((f"https://gallica.bnf.fr/services/engine/search/sru?operation=searchRetrieve&query=(gallica%20all%20%22{q}%22)", "Chercher sur Gallica (BnF)", "Éditions originales et illustrations"))
+    items = "".join(f'<a class="lien-externe" href="{e(u)}" rel="noopener" target="_blank"><b>{e(t)} ↗</b><small>{e(d)}</small></a>' for u, t, d in liens)
+    return f'<section class="liens-externes" id="liens"><h2>Pour aller plus loin</h2><div>{items}</div></section>'
 
 
 def page_liseuse(l: dict, ctx: dict) -> str:
@@ -774,6 +825,7 @@ def page_liseuse(l: dict, ctx: dict) -> str:
       </div>
       {"<details class='liseuse-toc'><summary>Sommaire</summary><ol>" + toc_html + "</ol></details>" if toc_html else ""}
       <button data-panneau="notes" aria-label="Mes surlignages et notes">✎ Mes notes</button>
+      <button data-panneau="fiche" aria-label="Ma fiche de lecture">📝 Ma fiche</button>
       <button data-taille="-1" aria-label="Réduire le texte">A−</button>
       <button data-taille="1" aria-label="Agrandir le texte">A+</button>
       <button data-theme-liseuse aria-label="Changer le fond">Fond</button>
@@ -805,12 +857,33 @@ def page_liseuse(l: dict, ctx: dict) -> str:
     <div class="panneau-liste"></div>
     <a class="bouton bouton-plein" href="{r}mon-espace.html#fiche-{l['id']}">Ma fiche de lecture</a>
   </aside>
+  <aside class="panneau-fiche" hidden aria-label="Ma fiche de lecture">
+    <div class="panneau-tete"><h2>Ma fiche de lecture</h2><button data-fermer-fiche aria-label="Fermer">×</button></div>
+    <div class="pf-corps">
+      <div class="pf-ligne">
+        <label>Ma note<span class="etoiles" data-pf-etoiles role="radiogroup" aria-label="Ma note"><button data-etoile="1">★</button><button data-etoile="2">★</button><button data-etoile="3">★</button><button data-etoile="4">★</button><button data-etoile="5">★</button></span></label>
+        <label>Statut<select data-pf="statut"><option value="">—</option><option>À lire</option><option>En cours</option><option>Lu</option><option>Abandonné</option></select></label>
+      </div>
+      <div class="pf-ligne">
+        <label>Commencé le<input type="date" data-pf="debut"></label>
+        <label>Terminé le<input type="date" data-pf="fin"></label>
+      </div>
+      <label>Les personnages<textarea data-pf="personnages" rows="3" placeholder="Qui sont-ils, que veulent-ils ?"></textarea></label>
+      <label>L’histoire en quelques lignes<textarea data-pf="resume" rows="4" placeholder="Raconte l’histoire avec tes mots."></textarea></label>
+      <label>Ce que j’en pense<textarea data-pf="avis" rows="3" placeholder="Ce qui t’a plu, ce qui t’a moins plu…"></textarea></label>
+      <label>Ma citation préférée<textarea data-pf="citation" rows="2"></textarea></label>
+      <button class="bouton" data-pf-citation>❝ Ajouter le passage sélectionné en citation</button>
+      <details class="pf-journal"><summary>✍ Écrire une page de journal</summary><textarea rows="3" data-pf-journal placeholder="Aujourd’hui, j’ai lu… J’ai ressenti…"></textarea><button class="bouton bouton-plein" data-pf-journal-ok>Ajouter à mon journal</button></details>
+      <p class="enregistre" data-pf-etat>Enregistré automatiquement sur cet appareil.</p>
+      <a class="bouton" href="{r}mon-espace.html#fiche-{l['id']}">Ouvrir dans Mon espace ↗</a>
+    </div>
+  </aside>
   <article class="liseuse-texte" lang="fr">
     <header><p class="surtitre">{e(", ".join(l['auteurs']))}</p><h1>{e(l['titre'])}</h1></header>
     <div data-texte-src="{l['slug']}.bql" aria-busy="true"><p role="status">Chargement du texte…</p>
       <noscript><p><a href="{e(l['formats']['html'])}">Lire l’édition source</a></p></noscript>
     </div>
-    <p class="liseuse-fin">Fin. <a href="{r}livre/{l['slug']}.html">Retour à la fiche</a> · Texte issu du <a href="{e(l['source'])}" rel="noopener">Projet Gutenberg</a>.</p>
+    <p class="liseuse-fin">Fin. <a href="{r}livre/{l['slug']}.html">Retour à la fiche</a> · Texte issu de <a href="{e(l['source'])}" rel="noopener">{e(l['source_nom'])}</a>.</p>
   </article>
   {f'<div class="liseuse-pdf" hidden data-pdf="{r}pdf/{l["slug"]}.pdf" data-pdfjs="{r}assets/js/pdfjs/"><div class="pdf-barre"><button data-zoom="-1" aria-label="Dézoomer">−</button><span class="pdf-page">…</span><button data-zoom="1" aria-label="Zoomer">+</button></div><div class="pdf-pages"></div><p class="aide-pdf">PDF mis en page par Bouquilibre · <a href="{r}pdf/{l["slug"]}.pdf" download>télécharger</a>. Les surlignages et notes se font dans le mode Texte.</p></div>' if pdf else ''}
 </div>"""
@@ -862,7 +935,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
             meta = f.with_suffix(".pages")
             try:
                 if not f.exists() or not meta.exists():
-                    nb = generer_pdf(f, l["titre"], ", ".join(l["auteurs"]) or "Anonyme", decoupes[l["id"]], l["source"])
+                    nb = generer_pdf(f, l["titre"], ", ".join(l["auteurs"]) or "Anonyme", decoupes[l["id"]], f'{l["source_nom"]} · {l["source"]}')
                     meta.write_text(str(nb))
                 pdfs[l["id"]] = int(meta.read_text())
                 shutil.copy(f, sortie / "pdf" / f"{l['slug']}.pdf")
@@ -871,8 +944,10 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
         print(f"  {len(pdfs)} PDF prêts", flush=True)
 
     rang = {l["id"]: i + 1 for i, l in enumerate(x for x in livres if x["populaire"] > 0)}
-    ctx = {"lisibles": lisibles, "pdfs": pdfs, "resumes": resumes, "sommaires": sommaires, "rang": rang, "bios": bios or {},
-           "auteur_slug": auteur_slug, "par_genre": par_genre, "par_auteur": par_auteur}
+    CTX.clear()
+    ctx = CTX
+    ctx.update({"lisibles": lisibles, "pdfs": pdfs, "resumes": resumes, "sommaires": sommaires, "rang": rang, "bios": bios or {},
+           "auteur_slug": auteur_slug, "par_genre": par_genre, "par_auteur": par_auteur})
 
     # ---------- pages livres et liseuses
     for l in livres:
@@ -1054,24 +1129,62 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
                                  **({"birthDate": str(info["naissance"])} if info.get("naissance") else {}),
                                  **({"deathDate": str(info["mort"])} if info.get("mort") else {}),
                                  **({"sameAs": bio["url"]} if bio else {})}))
+    def monogramme(a: str, taille: str = "") -> str:
+        ini = "".join(m[0] for m in a.replace("-", " ").split()[:2] if m).upper()
+        return f'<span class="mono {taille} mono-{rang_auteur[a] % 8}">{e(ini)}</span>'
+
+    def carte_auteur(a: str, grande: bool = False) -> str:
+        lst = par_auteur[a]
+        info = infos_auteur.get(a, {})
+        dates = " – ".join(str(x) for x in (info.get("naissance"), info.get("mort")) if x)
+        sc = siecle(lst[0])
+        couvs = "".join(f'<span class="mini-couv couverture teinte-{x["id"] % 6}" data-titre="{e(x["titre_court"][:30])}">{img_couv(x)}</span>' for x in lst[:3]) if grande else ""
+        return (f'<a class="carte-auteur{" grande" if grande else ""}" href="auteur/{auteur_slug[a]}.html" data-siecle="{sc}" data-nom="{e(slug(a))}">'
+                f'{monogramme(a, "grand" if grande else "")}<span class="ca-texte"><b>{e(a)}</b><small>{e(dates) if dates else e(nom_siecle(sc))}</small>'
+                f'<em>{len(lst)} livre{"s" if len(lst) > 1 else ""}{" · " + str(sum(1 for x in lst if x["id"] in lisibles)) + " à lire ici" if any(x["id"] in lisibles for x in lst) else ""}</em></span>'
+                + (f'<span class="ca-couvs">{couvs}</span>' if couvs else "") + "</a>")
+
+    vedettes = classement_auteurs[:12]
     lettres: dict[str, list] = {}
     for a in sorted(par_auteur, key=lambda x: slug(x.split(" ")[-1])):
         lettres.setdefault(slug(a.split(" ")[-1])[:1].upper() or "#", []).append(a)
+    siecles_presents = sorted({siecle(par_auteur[a][0]) for a in par_auteur if siecle(par_auteur[a][0])})
     corps = f"""{fil("", ("Auteurs", None))}
-<header class="tete-genre"><div><h1>Les auteurs</h1><p class="accroche">{len(par_auteur)} plumes du domaine public.</p></div>
-<img class="tete-sticker" src="assets/images/icones/crayon.svg" alt="" width="120" height="120"></header>
-<h2 class="titre-rayon">Les plus lus</h2>
-<div class="puces auteurs-vedettes">{"".join(f'<a class="puce" href="auteur/{auteur_slug[a]}.html">{e(a)} <b>{len(par_auteur[a])}</b></a>' for a in sorted(par_auteur, key=lambda a: -sum(x["populaire"] for x in par_auteur[a]))[:30])}</div>
-<nav class="alphabet">{"".join(f'<a href="#l-{k}">{k}</a>' for k in lettres)}</nav>
-{"".join(f'<section class="lettre" id="l-{k}"><h2>{k}</h2><ul>' + "".join(f'<li><a href="auteur/{auteur_slug[a]}.html"><span class="auteur-initiale" aria-hidden="true">{e(a[0].upper())}</span><strong>{e(a)}</strong><small>{len(par_auteur[a])} livre{"s" if len(par_auteur[a]) > 1 else ""}</small></a></li>' for a in v) + "</ul></section>" for k, v in lettres.items())}"""
+<header class="scene-rayon scene-auteurs">
+  <div class="scene-gauche-texte">
+    <span class="scene-etiquette">Le grand album des plumes</span>
+    <div class="nuage"><h1>Les auteurs</h1></div>
+    <p class="scene-description">{len(par_auteur)} écrivains, poètes et penseurs du domaine public, du Moyen Âge au XXe siècle.</p>
+    <label class="cherche-auteur">Trouver un auteur<input type="search" placeholder="Hugo, Colette, Verne…" data-cherche-auteur></label>
+  </div>
+  <div class="scene-collage" aria-hidden="true">
+    <img class="sc-photo sc-1" src="assets/images/decor/carnet-studieux.jpg" alt="">
+    <img class="sc-photo sc-2" src="assets/images/decor/lunettes-retro.jpg" alt="">
+    <span class="sc-pastille"><img src="assets/images/icones/crayon.svg" alt=""></span>
+    <span class="sc-legende">Qui a écrit ça ?</span>
+    <img class="sc-cachet" src="assets/images/decor/cachet-carnet.svg" alt="">
+  </div>
+</header>
+<section class="cadre-vedettes">
+  <h2 class="titre-etiquette">Les auteurs vedettes</h2>
+  <div class="grille-vedettes">{"".join(carte_auteur(a, True) for a in vedettes)}</div>
+</section>
+<section class="panneau-rayon">
+  <h2 class="titre-etiquette">Tous les auteurs, de A à Z</h2>
+  <div class="filtre-siecles"><button class="actif" data-siecle-filtre="">Toutes les époques</button>{"".join(f'<button data-siecle-filtre="{n}">{e(nom_siecle(n))}</button>' for n in (15, 16, 17, 18, 19, 20) if any((x <= 15 if n == 15 else x == n) for x in siecles_presents))}</div>
+  <nav class="alphabet">{"".join(f'<a href="#l-{k}">{k}</a>' for k in lettres)}</nav>
+  <p class="resultat-nb" data-compte-auteurs></p>
+  {"".join(f'<section class="lettre" id="l-{k}"><h2>{k}</h2><div class="grille-auteurs">' + "".join(carte_auteur(a) for a in v) + "</div></section>" for k, v in lettres.items())}
+</section>"""
     site.ecrire("auteurs.html", page("auteurs.html", "Auteurs du domaine public de A à Z | Bouquilibre",
-                                     f"{len(par_auteur)} auteurs classiques dont les livres sont libres de droits : Hugo, Zola, Maupassant, Verne… à lire gratuitement.",
-                                     corps, actif="auteurs.html"))
+                                     f"{len(par_auteur)} auteurs classiques dont les livres sont libres de droits : Hugo, Zola, Maupassant, Verne… biographies et livres gratuits.",
+                                     corps, actif="auteurs.html", classe="page-auteurs"))
 
     # ---------- index de recherche (chargé par le navigateur)
     index = [[l["id"], l["titre_court"], ", ".join(l["auteurs"]), l["genre"], l["sous_genre"], l["slug"],
               1 if l["id"] in lisibles else 0, 1 if l["id"] in pdfs else 0, siecle(l), l["populaire"],
-              1 if l["id"] in resumes else 0] for l in livres]
+              1 if l["id"] in resumes else 0, l["couverture"] or "", 1 if l.get("nouveau") else 0,
+              SG_COULEUR[l["sous_genre"]], [list(b) for b in badges_livre(l)]] for l in livres]
     site.ecrire("data/index-recherche.json", json.dumps(index, ensure_ascii=False, separators=(",", ":")), sitemap=False)
     site.ecrire("data/genres.json", json.dumps(
         {gid: {"nom": g["nom"], "sous_genres": [sg for sg in g["sous_genres"] if par_genre[gid].get(sg)]}
@@ -1098,6 +1211,8 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
       <label>Genre<select id="g"><option value="">Tous les genres</option>{options_genres}</select></label>
       <label>Sous-genre<select id="sg"><option value="">Tous les sous-genres</option></select></label>
       <label>Époque<select id="siecle"><option value="">Toutes les époques</option>{options_siecles}</select></label>
+      <label>Intitulé<select id="intitule"><option value="">Tous les livres</option><option>Très recherché</option><option>Très rare</option><option>Nouveauté</option><option>Incontournable</option></select></label>
+      <label>Source<select id="source"><option value="">Toutes les sources</option><option value="g">Projet Gutenberg</option><option value="w">Wikisource</option></select></label>
       <label>Trier par<select id="tri"><option value="pop">Les plus lus</option><option value="titre">Titre A → Z</option><option value="auteur">Auteur A → Z</option><option value="ancien">Du plus ancien</option><option value="recent">Du plus récent</option></select></label>
       <fieldset class="formats"><legend>Format</legend>
         <label class="case"><input type="checkbox" id="f-pdf"> PDF</label>
@@ -1108,6 +1223,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
       <fieldset class="formats"><legend>Mon carnet</legend>
         <label class="case"><input type="checkbox" id="f-favoris"> ♥ Mes favoris</label>
         <label class="case"><input type="checkbox" id="f-resume"> Avec résumé</label>
+        <label class="case"><input type="checkbox" id="f-nouveau"> Nouveautés</label>
       </fieldset>
     </div>
   </details>
@@ -1135,6 +1251,28 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
                                                (ROOT / "scripts" / "proposer.html").read_text(encoding="utf-8").replace("{ANNEE_MORT_MAX}", str(ANNEE_MORT_MAX)),
                                                actif="proposer-un-livre.html", classe="page-proposer"))
 
+    # ---------- questions (FAQ)
+    faq = json.loads((ROOT / "scripts" / "faq.json").read_text(encoding="utf-8"))
+    faq_html = "".join(
+        f'<section class="faq-theme" id="{slug(t["theme"])}"><h2 class="titre-etiquette">{e(t["theme"])}</h2>'
+        + "".join(f'<details class="faq-q"><summary>{e(q)}<i>+</i></summary><div>{rep}</div></details>' for q, rep in t["questions"])
+        + "</section>" for t in faq)
+    faq_ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": re.sub(r"<[^>]+>", "", rep)}}
+        for t in faq for q, rep in t["questions"]]}
+    site.ecrire("questions.html", page("questions.html", "Questions fréquentes – Bouquilibre",
+                                       "Tout savoir sur Bouquilibre : livres libres de droits, PDF, lecteur, surlignage, fiches de lecture, critiques et propositions.",
+                                       f"""{fil("", ("Questions", None))}
+<header class="faq-banniere">
+  <div><span class="scene-etiquette">Le petit guide du lecteur</span><h1>Questions<span>?</span></h1><p>Tout ce qu’il faut savoir pour lire, annoter et partager sur Bouquilibre.</p>
+  <label class="cherche-auteur">Chercher une question<input type="search" placeholder="PDF, surlignage, droits…" data-cherche-faq></label></div>
+  <div class="faq-collage" aria-hidden="true"><img src="assets/images/decor/surprise-vintage.jpg" alt=""><img src="assets/images/decor/lunettes-retro.jpg" alt=""><span class="tampon-rond">On répond à tout ♡</span></div>
+</header>
+<nav class="puces faq-sommaire">{"".join(f'<a class="puce" href="#{slug(t["theme"])}">{e(t["theme"])}</a>' for t in faq)}</nav>
+{faq_html}
+<section class="encart"><h2>Ta question n’est pas là ?</h2><p>Propose un livre ou laisse un message avec <a href="proposer-un-livre.html">le formulaire de proposition</a> : on lit tout.</p></section>""",
+                                       actif="questions.html", classe="page-faq", jsonld=faq_ld))
+
     # ---------- mon espace
     site.ecrire("mon-espace.html", page("mon-espace.html", "Mon espace – carnet de lecture | Bouquilibre",
                                         "Ton carnet de lecture : surlignages, annotations, fiches de lecture, journaux, favoris et listes.",
@@ -1157,8 +1295,8 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 <h2>Le projet</h2>
 <p>Bouquilibre est la petite sœur de <a href="https://potierbiblio-com.github.io/Bouquinote/">Bouquinote</a>. Le principe : ne proposer que des livres que chacun peut lire, copier, imprimer et partager librement, classés par genre et sous-genre, avec un carnet de lecture pour surligner, annoter et garder ses fiches.</p>
 <h2 id="droits">Comment les livres sont vérifiés</h2>
-<p>En France, la règle générale est de protéger les droits patrimoniaux pendant l’année du décès de l’auteur et les 70 années suivantes. La sélection examine aussi les traducteurs et les illustrateurs identifiés. <a href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006278937">Voir l’article L123-1 du Code de la propriété intellectuelle</a>.</p>
-<p>À chaque mise à jour, le catalogue en français du Projet Gutenberg est relu automatiquement. Un livre n’est gardé que si <strong>tous ses auteurs, traducteurs et illustrateurs sont morts en {ANNEE_MORT_MAX} ou avant</strong>. Si une date de décès manque pour un contributeur identifié, l’édition est écartée. Les vérifications reposent sur les métadonnées des éditions sources.</p>
+<p>En France, une œuvre entre dans le domaine public le 1<sup>er</sup> janvier qui suit le 70<sup>e</sup> anniversaire de la mort de son auteur. Une traduction et des illustrations ont leurs propres droits : le traducteur et l’illustrateur doivent eux aussi être morts depuis plus de 70 ans.</p>
+<p>À chaque mise à jour, les catalogues en français du Projet Gutenberg et de Wikisource (via Wikidata) sont relus automatiquement. Un même livre présent dans les deux n’apparaît qu’une fois. Un livre n’est gardé que si <strong>tous ses auteurs, traducteurs et illustrateurs sont morts en {ANNEE_MORT_MAX} ou avant</strong>. Si une date de décès manque, le livre n’est gardé que si l’auteur est né avant 1850.</p>
 <p>Comme ces œuvres sont dans le domaine public, il est légal de les télécharger, de les lire en PDF et de les partager. Les PDF sont mis en page par Bouquilibre à partir des textes du Projet Gutenberg.</p>
 <div class="chiffres">
   <div><b>{len(livres)}</b><span>livres retenus</span></div>
@@ -1174,7 +1312,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 <h2>Ton carnet</h2>
 <p>Favoris, listes, surlignages, notes, fiches et journaux sont enregistrés sur ton appareil, sans compte. Depuis Mon espace, tu peux les exporter en fichier pour les garder ou les passer sur un autre appareil.</p>
 <h2>Sources</h2>
-<p>Textes, EPUB et Kindle : <a href="https://www.gutenberg.org/">Projet Gutenberg</a>. Résumés : <a href="https://fr.wikipedia.org/">Wikipédia</a>. Mise à jour du catalogue : {dt.date.today().strftime('%d/%m/%Y')}.</p>
+<p>Textes, EPUB et Kindle : <a href="https://www.gutenberg.org/">Projet Gutenberg</a> et <a href="https://fr.wikisource.org/">Wikisource</a> (exports EPUB et PDF par <a href="https://ws-export.wmcloud.org/">WS Export</a>). Données des éditions : <a href="https://www.wikidata.org/">Wikidata</a>. Résumés : <a href="https://fr.wikipedia.org/">Wikipédia</a>. Mise à jour du catalogue : {dt.date.today().strftime('%d/%m/%Y')}.</p>
 <h2 id="mentions">Mentions légales</h2>
 <p>Site personnel et non commercial réalisé par Julie Potier, hébergé par GitHub Pages (GitHub Inc.). Le compteur d’audience agrège les sessions par jour. Un marqueur temporaire reste dans l’onglet pour ne compter qu’une seule session. Les recherches et lectures sont agrégées par livre, sans conserver le texte de la recherche.</p>
 </div>""", actif=""))
@@ -1204,6 +1342,19 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
   <div class="carrousel-livres" id="{identifiant}" tabindex="0" aria-labelledby="{identifiant}-titre">{cartes}</div>
 </section>"""
 
+    populaires = livres[:12]
+    lisibles_pop = [l for l in livres if l["id"] in lisibles][:8]
+    recherches = [l for l in livres if ctx["rang"].get(l["id"], 999) <= 100][:8]
+    rares = [l for l in livres if ("t-orange", "Très rare") in badges_livre(l)]
+    rares = sorted(rares, key=lambda l: (l["couverture"] is None, l["id"] not in resumes, l["id"] % 97))[:8]
+    nouveautes = sorted((l for l in livres if l.get("nouveau")), key=lambda l: (-l["populaire"], l["titre"]))[:8]
+
+    def bloc_vedette(classe: str, titre: str, sous_titre: str, lst: list, lien: str) -> str:
+        if not lst:
+            return ""
+        return (f'<section class="vedette {classe}"><div class="vedette-tete"><h2>{titre}</h2><p>{sous_titre}</p>'
+                f'<a class="voir-tout" href="{lien}">Voir tout ›</a></div>'
+                f'<div class="grille-livres">{"".join(carte_livre(l, "", l["id"] in lisibles) for l in lst)}</div></section>')
     corps = f"""<header class="banniere">
   <div class="banniere-fond" aria-hidden="true"><img src="assets/images/stickers/bn-assise-livres.webp" alt=""><img src="assets/images/stickers/bn-adossee-livre.webp" alt=""></div>
   <div class="banniere-carte">
@@ -1230,8 +1381,15 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
     <a href="recherche.html?pdf=1"><img src="assets/images/decor/lecture-rose.jpg" alt="" loading="lazy"><b>Ouvre la liseuse</b><span>Lis le texte ou passe en PDF.</span></a>
     <a href="mon-espace.html#surlignages"><img src="assets/images/decor/carnet-studieux.jpg" alt="" loading="lazy"><b>Surligne et prends des notes</b><span>Retrouve tes passages dans ton carnet.</span></a>
   </div>
-</section>"""
-
+</section>
+<section class="rayon"><div class="rayon-tete"><h2 class="titre-rayon">Les genres</h2><a class="voir-tout" href="genres.html">Tous les genres ›</a></div>{grille_genres("")}</section>
+{bloc_vedette("v-rouge", "Très recherchés", "Les classiques que tout le monde lit en ce moment.", recherches, "recherche.html")}
+<section class="vedette v-coeur" data-plus-aimes><div class="vedette-tete"><h2><span class="coeur-titre">♥</span> Les plus aimés</h2><p>Les livres les mieux notés par les lecteurs de Bouquilibre.</p><a class="voir-tout" href="critiques.html">Toutes les critiques ›</a></div>
+<div class="grille-livres" data-plus-aimes-grille><p class="vide">Les premiers coups de cœur arrivent : lis un livre et donne ton avis dans les critiques !</p></div></section>
+{bloc_vedette("v-orange", "Très rares", "Des pépites méconnues, un seul livre de leur auteur ici.", rares, "recherche.html")}
+{bloc_vedette("v-jaune", "Nouveautés", f"Les derniers livres arrivés sur les étagères ({sum(1 for l in livres if l.get('nouveau'))} nouveautés).", nouveautes, "recherche.html?nouveau=1")}
+<section class="rayon" id="hasard-bloc"><div class="rayon-tete"><h2 class="titre-rayon">Un livre au hasard</h2><button class="bouton" id="hasard">Tirer un autre livre</button></div><div class="grille-livres" id="hasard-grille"></div></section>
+<section class="encart"><h2>Pourquoi « libre » ?</h2><p>Tous les livres d’ici sont dans le domaine public en France : leurs auteurs sont morts depuis plus de 70 ans. Tu peux les lire, les télécharger en PDF, les imprimer et les partager sans rien payer, en toute légalité. <a href="a-propos.html#droits">Voir comment c’est vérifié</a>.</p></section>"""
     site.ecrire("index.html", page("index.html", "Bouquilibre – Livres gratuits et libres de droits en français, en PDF",
                                    f"{len(livres)} livres en français libres de droits à lire en ligne ou télécharger gratuitement en PDF ou EPUB : romans, policiers, poésie, théâtre, contes. Surlignage, notes et fiches de lecture.",
                                    corps, actif="index.html", classe="page-accueil",
@@ -1256,11 +1414,57 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
     return stats, len(site.urls)
 
 
+def ajouter_wikisource(ws_brut: list, existants: list[dict], rejets: dict) -> list[dict]:
+    from wikisource import cle_doublon, regrouper, vers_catalogue
+    items, rej = regrouper(ws_brut, ANNEE_MORT_MAX)
+    for k, v in rej.items():
+        cle = "Wikisource : " + k
+        rejets[cle] = rejets.get(cle, 0) + v
+    deja = {cle_doublon(l["titre"], l["auteurs"][0] if l["auteurs"] else "") for l in existants}
+    ajouts, doublons = [], 0
+    for it in items:
+        l = vers_catalogue(it, slug)
+        cle = cle_doublon(l["titre"], l["auteurs"][0] if l["auteurs"] else "")
+        if cle in deja:
+            doublons += 1
+            continue
+        deja.add(cle)
+        if l["sujets"]:
+            genre, sous_genre = classer(l["titre"], l["sujets"], [])
+        else:
+            genre, sous_genre = classer(l["titre"], [], [])
+            if (genre, sous_genre) == ("fiction", "Roman"):
+                genre, sous_genre = "savoirs", "Savoirs"
+        l.update({"titre_court": titre_court(l["titre"]), "genre": genre, "sous_genre": sous_genre,
+                  "populaire": int(l.pop("populaire_ws") or 0), "source_libelle": "Wikisource"})
+        ajouts.append(l)
+    rejets["Wikisource : déjà présent (même titre et même auteur)"] = doublons
+    print(f"  Wikisource : {len(ajouts)} livres ajoutés, {doublons} doublons écartés", flush=True)
+    return ajouts
+
+
+def marquer_nouveautes(livres: list[dict], fichier: Path):
+    """Garde la date à laquelle chaque livre est apparu : « Nouveauté » pendant 45 jours."""
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    aujourd_hui = dt.date.today().isoformat()
+    vus = json.loads(fichier.read_text(encoding="utf-8")) if fichier.exists() else {}
+    premiere_fois = not vus
+    for l in livres:
+        cle = str(l["id"])
+        if cle not in vus:
+            # au tout premier passage, les livres Gutenberg déjà en ligne ne sont pas des nouveautés
+            vus[cle] = "2000-01-01" if premiere_fois and l["source_nom"] == "Projet Gutenberg" else aujourd_hui
+        l["ajoute_le"] = vus[cle]
+        l["nouveau"] = (dt.date.today() - dt.date.fromisoformat(vus[cle])).days <= 45
+    fichier.write_text(json.dumps(vus), encoding="utf-8")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", help="catalogue JSON local pour tester sans réseau")
     ap.add_argument("--textes", help="dossier local de textes <id>.txt (tests)")
     ap.add_argument("--resumes", help="fichier JSON local de résumés (tests)")
+    ap.add_argument("--wikisource", help="réponse SPARQL locale (tests)")
     ap.add_argument("--offline", action="store_true", help="ne télécharge rien")
     ap.add_argument("--sans-pdf", action="store_true")
     ap.add_argument("--sortie", default=str(ROOT / "_site"))
@@ -1281,8 +1485,23 @@ def main():
         for b in brut:
             b["download_count"] = scores.get(b["id"], 0)
     livres, rejets = normaliser(brut)
+    print(f"  Gutenberg : {len(livres)} livres retenus, {sum(rejets.values())} écartés", flush=True)
+
+    # ---- deuxième source : Wikisource (via Wikidata)
+    ws_brut = None
+    if a.wikisource:
+        ws_brut = json.loads(Path(a.wikisource).read_text(encoding="utf-8"))
+    elif not a.offline and not a.fixture:
+        from wikisource import charger
+        try:
+            ws_brut = charger(telecharger, ROOT / ".cache-textes")
+        except Exception as exc:
+            print(f"  Wikisource indisponible : {exc}", flush=True)
+    if ws_brut:
+        livres += ajouter_wikisource(ws_brut, livres, rejets)
     livres.sort(key=lambda l: (-l["populaire"], l["titre"]))
-    print(f"  {len(livres)} livres retenus, {sum(rejets.values())} écartés", flush=True)
+    marquer_nouveautes(livres, ROOT / ".cache-textes" / "premiere-vue.json")
+    print(f"  {len(livres)} livres au total, {sum(rejets.values())} écartés", flush=True)
 
     print("2/5 Textes pour la liseuse…", flush=True)
     textes: dict[int, str] = {}
@@ -1333,6 +1552,20 @@ def main():
                         textes[bid] = texte
                 if i % 120 == 96:
                     print(f"  {len(textes)} textes prêts après examen de {i + len(lot)} titres", flush=True)
+
+    # textes Wikisource (export texte de WS Export), en plus des livres Gutenberg
+    if not a.offline and not a.textes:
+        for l in [x for x in livres if x["source_nom"] == "Wikisource"][: CONFIG.get("nb_lisibles_wikisource", 60)]:
+            f = cache / f"{l['id']}.txt"
+            try:
+                if not f.exists():
+                    f.write_bytes(telecharger(l["formats"]["texte"], essais=2))
+                    time.sleep(2)
+                t = nettoyer_texte(f.read_text(encoding="utf-8", errors="replace"))
+                if len(t) > 500:
+                    textes[l["id"]] = t
+            except Exception as exc:
+                print(f"  texte Wikisource {l['id']} ignoré : {exc}", flush=True)
     print(f"  {len(textes)} textes prêts", flush=True)
 
     print("3/5 Résumés Wikipédia…", flush=True)

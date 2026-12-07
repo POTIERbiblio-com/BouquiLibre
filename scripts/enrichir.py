@@ -60,7 +60,7 @@ def generer_pdf(chemin: Path, titre: str, auteur: str, blocs: list[tuple[str, st
     histoire = [Spacer(1, 50 * mm), Paragraph(esc(titre), gros), Spacer(1, 8 * mm), Paragraph(esc(auteur), petit),
                 Spacer(1, 60 * mm),
                 Paragraph("Bouquilibre · livre du domaine public, libre de droits en France.<br/>"
-                          f"Texte issu du Projet Gutenberg : {esc(source)}", mention),
+                          f"Source du texte : {esc(source)}", mention),
                 PageBreak()]
     premier = True
     for t, txt in blocs:
@@ -159,16 +159,40 @@ def resume_wikipedia(telecharger, titre: str, auteur: str) -> dict | None:
     return None
 
 
+def resume_par_article(telecharger, url: str) -> dict | None:
+    """Résumé depuis un article Wikipédia connu (lien donné par Wikidata)."""
+    titre = urllib.parse.unquote(url.split("/wiki/", 1)[-1]).replace("_", " ")
+    try:
+        page = _api(telecharger, action="query", prop="extracts|info", explaintext=1, inprop="url",
+                    titles=titre, redirects=1)["query"]["pages"][0]
+    except Exception:
+        return None
+    texte = page.get("extract", "")
+    if not texte:
+        return None
+    intro = _nettoyer_wiki(texte.split("\n==", 1)[0])
+    resume = ""
+    m = re.search(r"\n==+\s*(Résumé|Intrigue|Argument|Synopsis|Histoire|L'histoire|Contenu|Présentation)[^=]*==+\n"
+                  r"(.*?)(?=\n==[^=]|\Z)", texte, re.S | re.I)
+    if m:
+        resume = _nettoyer_wiki(re.sub(r"\n===+\s*([^=]+?)\s*===+\n", r"\n\n\1\n", m.group(2)))
+    return {"intro": intro[:1800], "resume": resume[:6000], "url": page.get("fullurl", url), "titre": page.get("title", titre)}
+
+
 def enrichir_resumes(telecharger, livres: list[dict], cache: Path, maxi: int) -> dict[int, dict]:
     cache.mkdir(parents=True, exist_ok=True)
     f = cache / "resumes.json"
     deja = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     sortie: dict[int, dict] = {}
     nouveaux = 0
-    for l in livres[:maxi]:
+    choisis = livres[:maxi] + [l for l in livres[maxi:] if l.get("frwiki")]
+    for l in choisis:
         cle = str(l["id"])
         if cle not in deja:
-            deja[cle] = resume_wikipedia(telecharger, l["titre"], l["auteurs"][0] if l["auteurs"] else "")
+            if l.get("frwiki"):
+                deja[cle] = resume_par_article(telecharger, l["frwiki"])
+            else:
+                deja[cle] = resume_wikipedia(telecharger, l["titre"], l["auteurs"][0] if l["auteurs"] else "")
             nouveaux += 1
             time.sleep(0.15)
             if nouveaux % 50 == 0:

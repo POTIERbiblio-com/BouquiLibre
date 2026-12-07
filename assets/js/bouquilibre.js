@@ -7,7 +7,8 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const couv = (id) => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
+  const couv = (id, url) => url !== undefined ? url : (C.livre(id).couv !== undefined ? C.livre(id).couv : (Number(id) < 1e7 ? `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg` : ""));
+  const imgCouv = (id, url) => { const u = couv(id, url); return u ? `<img src="${esc(u)}" alt="" loading="lazy" onerror="this.remove()">` : ""; };
   const ligneLecture = ([id, x]) => `<a class="ligne" href="${racine}${esc(x.lienLecture || C.livre(id).lien)}"><span><b>${esc(C.livre(id).titre)}</b> ${esc(C.livre(id).auteur)}</span><span class="jauge"><i style="width:${Math.round(x.pct || 0)}%"></i></span><span>${Math.round(x.pct || 0)} %</span></a>`;
   const dateFr = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const COEUR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>';
@@ -27,33 +28,38 @@
   const chargerIndex = async () => {
     if (!index) {
       const rep = await fetch(racine + "data/index-recherche.json");
-      index = (await rep.json()).map(([id, titre, auteur, genre, sg, slug, lisible, pdf, siecle, pop, resume]) =>
-        ({ id: String(id), titre, auteur, genre, sg, slug, lisible, pdf, siecle, pop, resume, cle: norm(`${titre} ${auteur} ${sg}`) }));
+      index = (await rep.json()).map(([id, titre, auteur, genre, sg, slug, lisible, pdf, siecle, pop, resume, cover, nouveau, coul, badges]) =>
+        ({ id: String(id), titre, auteur, genre, sg, slug, lisible, pdf, siecle, pop, resume, cover, nouveau, coul, badges: badges || [], cle: norm(`${titre} ${auteur} ${sg}`) }));
     }
     return index;
   };
   const carte = (l) => {
-    const attrs = `data-id="${l.id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur || "Anonyme")}" data-lien="livre/${l.slug}.html"`;
+    const attrs = `data-id="${l.id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur || "Anonyme")}" data-lien="livre/${l.slug}.html" data-couv="${esc(l.cover || "")}"`;
     return `<article class="carte-livre">
     <div class="carte-couv"><a class="carte-lien" href="${racine}livre/${l.slug}.html" tabindex="-1" aria-hidden="true">
-      <div class="couverture teinte-${l.id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}"><img src="${couv(l.id)}" alt="" loading="lazy" onerror="this.remove()"></div></a>
+      <div class="couverture teinte-${l.id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}">${imgCouv(l.id, l.cover)}</div></a>
       <button class="coeur coeur-carte" data-favori ${attrs} aria-pressed="false" aria-label="Ajouter aux favoris">${COEUR}</button>
       <button class="ajout-liste ajout-carte" data-ajout-liste ${attrs}>✦ Liste</button></div>
-    <a class="carte-lien" href="${racine}livre/${l.slug}.html"><h3>${esc(l.titre)}</h3></a>
-    <p class="carte-auteur">${esc(l.auteur || "Anonyme")}</p>
-    ${l.pdf ? '<span class="badge-format">PDF · à lire ici</span>' : ""}
-    <span class="etiquette">${esc(l.sg)}</span></article>`;
+    <div class="carte-corps">
+      <a class="carte-lien" href="${racine}livre/${l.slug}.html"><h3>${esc(l.titre)}</h3></a>
+      <p class="carte-auteur">${esc(l.auteur || "Anonyme")}</p>
+      <div class="pastilles-livre">${l.badges.map(([c, t]) => `<span class="pastille-intitule ${c}">${esc(t)}</span>`).join("")}</div>
+      <p class="carte-compteur" data-compteur-livre="${l.id}"><span class="cpt-dl">↓ <b>·</b></span><span class="cpt-note"></span></p>
+      <span class="etiquette sg-${l.coul}">${esc(l.sg)}</span>
+    </div></article>`;
   };
+  window.Bql = { chargerIndex: () => chargerIndex(), carte: (l) => carte(l) };
 
   /* ---------- page « Chercher un livre » ---------- */
   const q = $("#q");
   if (q) {
-    const champs = { g: $("#g"), sg: $("#sg"), siecle: $("#siecle"), tri: $("#tri"), pdf: $("#f-pdf"), ici: $("#f-ici"), fav: $("#f-favoris"), resume: $("#f-resume") };
+    const champs = { g: $("#g"), sg: $("#sg"), siecle: $("#siecle"), intitule: $("#intitule"), source: $("#source"), tri: $("#tri"), pdf: $("#f-pdf"), ici: $("#f-ici"), fav: $("#f-favoris"), resume: $("#f-resume"), nouveau: $("#f-nouveau") };
     const res = $("#resultats"), nb = $("#nb"), plus = $("#plus");
     let genres = {}, limite = 48, minuteur;
     const params = new URLSearchParams(location.search);
     q.value = params.get("q") || "";
     if (params.get("genre")) champs.g.value = params.get("genre");
+    if (params.get("nouveau")) champs.nouveau.checked = true;
     const remplirSg = () => {
       const liste = champs.g.value ? genres[champs.g.value]?.sous_genres || [] : Object.values(genres).flatMap((g) => g.sous_genres);
       champs.sg.innerHTML = '<option value="">Tous les sous-genres</option>' + liste.map((s) => `<option>${esc(s)}</option>`).join("");
@@ -66,7 +72,9 @@
         (!champs.g.value || l.genre === champs.g.value) && (!champs.sg.value || l.sg === champs.sg.value) &&
         (!s || (s === 15 ? l.siecle && l.siecle <= 15 : l.siecle === s)) &&
         (!champs.pdf.checked || l.pdf) && (!champs.ici.checked || l.lisible) &&
-        (!champs.fav.checked || C.estFavori(l.id)) && (!champs.resume.checked || l.resume) &&
+        (!champs.fav.checked || C.estFavori(l.id)) && (!champs.resume.checked || l.resume) && (!champs.nouveau.checked || l.nouveau) &&
+        (!champs.intitule.value || l.badges.some((b) => b[1] === champs.intitule.value)) &&
+        (!champs.source.value || (champs.source.value === "w") === (Number(l.id) >= 1e7)) &&
         mots.every((m) => l.cle.includes(m)));
       const tri = champs.tri.value;
       if (tri === "titre") t.sort((a, b) => a.titre.localeCompare(b.titre, "fr"));
@@ -77,6 +85,7 @@
       res.innerHTML = t.slice(0, limite).map(carte).join("") || '<p class="vide">Aucun livre ne correspond. Essaie d’enlever un filtre.</p>';
       plus.hidden = t.length <= limite;
       window.majCoeurs?.();
+      window.Communaute?.compteurs();
       const url = new URL(location); q.value ? url.searchParams.set("q", q.value) : url.searchParams.delete("q");
       champs.pdf.checked ? url.searchParams.set("pdf", "1") : url.searchParams.delete("pdf");
       history.replaceState(null, "", url);
@@ -149,6 +158,50 @@
       // Les autres rayons restent accessibles.
     }
   });
+  /* ---------- page Auteurs : recherche et époques ---------- */
+  const chercheAuteur = $("[data-cherche-auteur]");
+  if (chercheAuteur && document.body.classList.contains("page-auteurs")) {
+    const cartesA = $$(".lettre .carte-auteur");
+    let siecleA = "";
+    const filtrerA = () => {
+      const m = norm(chercheAuteur.value.trim()).replace(/\s+/g, "-");
+      let n = 0;
+      cartesA.forEach((c) => {
+        const sc = Number(c.dataset.siecle);
+        const ok = (!m || c.dataset.nom.includes(m)) && (!siecleA || (siecleA === "15" ? sc && sc <= 15 : String(sc) === siecleA));
+        c.hidden = !ok; if (ok) n++;
+      });
+      $$(".lettre").forEach((l) => { l.hidden = !$$(".carte-auteur:not([hidden])", l).length; });
+      $("[data-compte-auteurs]").textContent = `${n} auteur${n > 1 ? "s" : ""}`;
+      if (m) $(".lettre:not([hidden])")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    chercheAuteur.addEventListener("input", filtrerA);
+    $$("[data-siecle-filtre]").forEach((b) => b.addEventListener("click", () => {
+      siecleA = b.dataset.siecleFiltre;
+      $$("[data-siecle-filtre]").forEach((x) => x.classList.toggle("actif", x === b)); filtrerA();
+    }));
+    filtrerA();
+  }
+
+  /* ---------- FAQ : recherche ---------- */
+  const chercheFaq = $("[data-cherche-faq]");
+  chercheFaq?.addEventListener("input", () => {
+    const m = norm(chercheFaq.value.trim());
+    $$(".faq-q").forEach((q) => { const ok = !m || norm(q.textContent).includes(m); q.hidden = !ok; if (m && ok) q.open = true; });
+    $$(".faq-theme").forEach((t) => { t.hidden = !$$(".faq-q:not([hidden])", t).length; });
+  });
+
+  /* ---------- accueil : hasard et reprise de lecture ---------- */
+  const hasard = $("#hasard");
+  if (hasard) {
+    const tirer = async () => { const d = await chargerIndex(); $("#hasard-grille").innerHTML = Array.from({ length: 4 }, () => d[Math.floor(Math.random() * d.length)]).map(carte).join(""); window.majCoeurs?.(); window.Communaute?.compteurs(); };
+    hasard.addEventListener("click", tirer); tirer();
+  }
+  const reprendre = $("[data-reprendre]");
+  if (reprendre) {
+    const cours = Object.entries(C.donnees().lectures).sort((a, b) => b[1].date - a[1].date).slice(0, 3);
+    if (cours.length) { reprendre.hidden = false; $("[data-reprendre-liste]").innerHTML = cours.map(ligneLecture).join(""); }
+  }
 
   /* ---------- liseuse annotée ---------- */
   const liseuse = $(".liseuse");
@@ -175,7 +228,7 @@
   }
 
   function initLiseuse(L) {
-    const livre = { id: String(L.dataset.id), titre: L.dataset.titreLivre, auteur: L.dataset.auteurLivre, lien: L.dataset.lien };
+    const livre = { id: String(L.dataset.id), titre: L.dataset.titreLivre, auteur: L.dataset.auteurLivre, lien: L.dataset.lien, couv: L.dataset.couv };
     C.memoriserLivre(livre);
     const texte = $(".liseuse-texte", L);
     const prefs = (() => { try { return JSON.parse(localStorage.getItem("bql-liseuse")) || { taille: 1.15, theme: "" }; } catch { return { taille: 1.15, theme: "" }; } })();
@@ -438,6 +491,42 @@
 
     dessinerTout();
 
+    // ----- fiche de lecture dans le lecteur
+    const pf = $(".panneau-fiche", L);
+    if (pf) {
+      let derniereSelection = "";
+      document.addEventListener("selectionchange", () => { const t = getSelection().toString().trim(); if (t && texte.contains(getSelection().anchorNode)) derniereSelection = t; });
+      const remplir = () => {
+        const f = C.fiche(livre.id);
+        $$("[data-pf]", pf).forEach((c) => { c.value = f[c.dataset.pf] || ""; });
+        $$("[data-pf-etoiles] [data-etoile]", pf).forEach((b) => b.classList.toggle("actif", Number(b.dataset.etoile) <= (f.note || 0)));
+      };
+      const ouvrirFiche = () => { panneau.hidden = true; pf.hidden = false; remplir(); L.classList.add("fiche-ouverte"); if (!C.fiche(livre.id).statut) { C.enregistrerFiche(livre.id, { statut: "En cours", debut: new Date().toISOString().slice(0, 10) }); remplir(); } };
+      const fermerFiche = () => { pf.hidden = true; L.classList.remove("fiche-ouverte"); };
+      $("[data-panneau=fiche]", L).addEventListener("click", () => (pf.hidden ? ouvrirFiche() : fermerFiche()));
+      $("[data-fermer-fiche]", pf).addEventListener("click", fermerFiche);
+      $("[data-panneau=notes]", L).addEventListener("click", fermerFiche);
+      let mt;
+      $$("[data-pf]", pf).forEach((c) => c.addEventListener("input", () => {
+        clearTimeout(mt);
+        mt = setTimeout(() => { C.enregistrerFiche(livre.id, { [c.dataset.pf]: c.value }); $("[data-pf-etat]", pf).textContent = "✓ Enregistré à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }, 400);
+      }));
+      $$("[data-pf-etoiles] [data-etoile]", pf).forEach((b) => b.addEventListener("click", () => { C.enregistrerFiche(livre.id, { note: Number(b.dataset.etoile) }); remplir(); }));
+      $("[data-pf-citation]", pf).addEventListener("mousedown", (ev) => ev.preventDefault());
+      $("[data-pf-citation]", pf).addEventListener("click", () => {
+        const t = getSelection().toString().trim() || derniereSelection;
+        if (!t) return C.toast("Sélectionne d’abord un passage dans le livre");
+        const champ = $("[data-pf=citation]", pf);
+        champ.value = (champ.value ? champ.value + "\n" : "") + "« " + t.slice(0, 600) + " »";
+        C.enregistrerFiche(livre.id, { citation: champ.value }); C.toast("Citation ajoutée à ta fiche");
+      });
+      $("[data-pf-journal-ok]", pf).addEventListener("click", () => {
+        const ta = $("[data-pf-journal]", pf);
+        if (ta.value.trim()) { C.ajouterJournal(livre.id, ta.value.trim()); ta.value = ""; C.toast("Page ajoutée à ton journal"); }
+      });
+      if (location.hash === "#fiche") ouvrirFiche();
+    }
+
     // aller à un surlignage depuis Mon espace (#s-ID)
     const cible = location.hash.match(/^#s-(.+)$/);
     if (cible) setTimeout(() => $(`[data-surlignage="${cible[1]}"]`, texte)?.scrollIntoView({ block: "center" }), 300);
@@ -465,8 +554,8 @@
     const lienLivre = (id) => racine + (C.livre(id).lien || "recherche.html");
     const carteCarnet = (id) => {
       const l = C.livre(id);
-      const attrs = `data-id="${id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur)}" data-lien="${esc(l.lien)}"`;
-      return `<article class="carte-livre"><div class="carte-couv"><a class="carte-lien" href="${lienLivre(id)}" tabindex="-1"><div class="couverture teinte-${id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}"><img src="${couv(id)}" alt="" loading="lazy" onerror="this.remove()"></div></a>
+      const attrs = `data-id="${id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur)}" data-lien="${esc(l.lien)}" data-couv="${esc(couv(id))}"`;
+      return `<article class="carte-livre"><div class="carte-couv"><a class="carte-lien" href="${lienLivre(id)}" tabindex="-1"><div class="couverture teinte-${id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}">${imgCouv(id)}</div></a>
         <button class="coeur coeur-carte" data-favori ${attrs} aria-pressed="false">${COEUR}</button><button class="ajout-liste ajout-carte" data-ajout-liste ${attrs}>✦ Liste</button></div>
         <a class="carte-lien" href="${lienLivre(id)}"><h3>${esc(l.titre)}</h3></a><p class="carte-auteur">${esc(l.auteur)}</p></article>`;
     };
@@ -507,7 +596,7 @@
       }
       if (nom === "fiches") {
         const liste = Object.entries(d.fiches).sort((a, b) => b[1].date - a[1].date);
-        $("[data-liste=fiches]").innerHTML = liste.map(([id, f]) => `<a class="ligne-fiche" href="#fiche-${id}"><img src="${couv(id)}" alt="" onerror="this.remove()"><span><b>${esc(C.livre(id).titre)}</b><small>${esc(C.livre(id).auteur)}</small><small>${f.statut ? esc(f.statut) + " · " : ""}${"★".repeat(f.note || 0)}</small></span><em>Modifier ›</em></a>`).join("")
+        $("[data-liste=fiches]").innerHTML = liste.map(([id, f]) => `<a class="ligne-fiche" href="#fiche-${id}">${imgCouv(id)}<span><b>${esc(C.livre(id).titre)}</b><small>${esc(C.livre(id).auteur)}</small><small>${f.statut ? esc(f.statut) + " · " : ""}${"★".repeat(f.note || 0)}</small></span><em>Modifier ›</em></a>`).join("")
           || '<p class="vide">Aucune fiche. Sur la présentation d’un livre, touche « Ma fiche de lecture ».</p>';
       }
       if (nom === "fiche") {
@@ -521,7 +610,7 @@
       }
       if (nom === "journaux") {
         const liste = Object.entries(d.journaux).sort((a, b) => (b[1][0]?.date || 0) - (a[1][0]?.date || 0));
-        $("[data-liste=journaux]").innerHTML = liste.map(([id, pages]) => `<a class="ligne-fiche" href="#journal-${id}"><img src="${couv(id)}" alt="" onerror="this.remove()"><span><b>${esc(C.livre(id).titre)}</b><small>${pages.length} page${pages.length > 1 ? "s" : ""} · ${dateFr(pages[0].date)}</small></span><em>Ouvrir ›</em></a>`).join("")
+        $("[data-liste=journaux]").innerHTML = liste.map(([id, pages]) => `<a class="ligne-fiche" href="#journal-${id}">${imgCouv(id)}<span><b>${esc(C.livre(id).titre)}</b><small>${pages.length} page${pages.length > 1 ? "s" : ""} · ${dateFr(pages[0].date)}</small></span><em>Ouvrir ›</em></a>`).join("")
           || '<p class="vide">Aucun journal. Sur la présentation d’un livre, touche « Mon journal ».</p>';
       }
       if (nom === "journal") {
@@ -534,7 +623,7 @@
         $("[data-liste=favoris]").innerHTML = ids.map(carteCarnet).join("") || '<p class="vide">Touche le cœur ♡ sur un livre pour le retrouver ici.</p>';
       }
       if (nom === "listes") {
-        $("[data-liste=listes]").innerHTML = C.listes().map((l) => `<a class="etagere" href="#liste-${l.id}"><div class="etagere-couvs">${l.livres.slice(0, 4).map((id) => `<div class="couverture teinte-${id % 6}"><img src="${couv(id)}" alt="" onerror="this.remove()"></div>`).join("") || '<div class="etagere-vide">✦</div>'}</div><b>${esc(l.nom)}</b><small>${l.livres.length} livre${l.livres.length > 1 ? "s" : ""}</small></a>`).join("")
+        $("[data-liste=listes]").innerHTML = C.listes().map((l) => `<a class="etagere" href="#liste-${l.id}"><div class="etagere-couvs">${l.livres.slice(0, 4).map((id) => `<div class="couverture teinte-${id % 6}">${imgCouv(id)}</div>`).join("") || '<div class="etagere-vide">✦</div>'}</div><b>${esc(l.nom)}</b><small>${l.livres.length} livre${l.livres.length > 1 ? "s" : ""}</small></a>`).join("")
           || '<p class="vide">Crée ta première liste : « À lire cet été », « Classiques du bac », « Mes policiers »…</p>';
       }
       if (nom === "liste") {
@@ -611,7 +700,7 @@
 
   /* ---------- présentation d'un livre : retenir le livre pour le carnet ---------- */
   const pres = $(".presentation");
-  if (pres) C.memoriserLivre({ id: String(pres.dataset.id), titre: pres.dataset.titreLivre, auteur: pres.dataset.auteurLivre, lien: pres.dataset.lien });
+  if (pres) C.memoriserLivre({ id: String(pres.dataset.id), titre: pres.dataset.titreLivre, auteur: pres.dataset.auteurLivre, lien: pres.dataset.lien, couv: pres.dataset.couv });
 
   /* ---------- installation comme une appli ---------- */
   let invite = null;

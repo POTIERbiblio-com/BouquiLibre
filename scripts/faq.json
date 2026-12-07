@@ -1,0 +1,30 @@
+[
+ {"theme": "Les livres", "questions": [
+  ["Est-ce vraiment légal de lire et télécharger ces livres ?", "<p>Oui. Tous les livres de Bouquilibre sont dans le <b>domaine public en France</b> : leurs auteurs (et leurs traducteurs et illustrateurs) sont morts depuis plus de 70 ans. Tu peux les lire, les télécharger, les imprimer et les partager librement. <a href=\"a-propos.html#droits\">Voir comment c’est vérifié</a>.</p>"],
+  ["D’où viennent les livres ?", "<p>De deux grandes bibliothèques numériques libres : le <b>Projet Gutenberg</b> et <b>Wikisource</b>. Quand un livre existe dans les deux, il n’apparaît qu’une fois.</p>"],
+  ["Pourquoi certains livres n’ont pas de vraie couverture ?", "<p>Les éditions anciennes n’ont souvent pas d’image de couverture libre de droits. Bouquilibre leur dessine alors une couverture pastel avec le titre et l’auteur.</p>"],
+  ["Que veulent dire « Très recherché », « Très rare » et « Nouveauté » ?", "<p><b class=\"pastille-intitule t-rouge\">Très recherché</b> : parmi les 100 livres les plus lus. <b class=\"pastille-intitule t-orange\">Très rare</b> : une pépite peu connue, seul livre de son auteur ici. <b class=\"pastille-intitule t-jaune\">Nouveauté</b> : arrivé sur les étagères depuis moins de 45 jours.</p>"],
+  ["Comment sont choisis les genres et sous-genres ?", "<p>À partir des mots-clés des bibliothèques (genre, sujets) et du titre. Un livre te semble mal rangé ? Dis-le-nous via la page « Proposer un livre ».</p>"]
+ ]},
+ {"theme": "Lire et télécharger", "questions": [
+  ["Quels formats sont disponibles ?", "<p>Selon les livres : <b>PDF</b> (mis en page par Bouquilibre ou Wikisource), <b>EPUB</b> pour les liseuses et téléphones, <b>Kindle</b> et <b>texte brut</b>.</p>"],
+  ["Comment lire un livre directement sur le site ?", "<p>Sur la fiche du livre, touche <b>« Lire ici »</b>. Le lecteur a deux modes : <b>Texte</b> (avec surlignage et notes) et <b>PDF</b> (le vrai PDF avec zoom).</p>"],
+  ["Le lecteur garde-t-il ma page ?", "<p>Oui, il reprend automatiquement là où tu t’es arrêtée, sur le même appareil. Tes lectures en cours sont aussi dans <a href=\"mon-espace.html#lectures\">Mon espace</a>.</p>"],
+  ["Ça marche sur téléphone et tablette ?", "<p>Oui, tout le site s’adapte. Tu peux même l’installer comme une appli depuis le menu de ton navigateur (« Ajouter à l’écran d’accueil »).</p>"]
+ ]},
+ {"theme": "Mon carnet", "questions": [
+  ["Comment surligner un passage ?", "<p>Dans le lecteur, sélectionne le texte puis choisis une couleur dans la petite bulle. Tu peux aussi choisir une couleur dans la palette : chaque sélection sera alors surlignée directement. La gomme efface, « Annuler » revient en arrière.</p>"],
+  ["Comment faire une fiche de lecture ?", "<p>Dans le lecteur, touche <b>« Ma fiche »</b> : ta fiche s’ouvre à côté du texte (en bas sur téléphone). Note, statut, personnages, résumé, avis et citation s’enregistrent tout seuls. Un bouton ajoute le passage sélectionné comme citation.</p>"],
+  ["Où sont enregistrés mes favoris, listes et notes ?", "<p>Sur ton appareil, dans ton navigateur, sans compte. Pour les garder ou les passer sur un autre appareil, utilise <a href=\"mon-espace.html#sauvegardes\">Sauvegardes</a> dans Mon espace.</p>"],
+  ["Comment créer une liste de lecture ?", "<p>Touche <b>« ✦ Liste »</b> sur n’importe quel livre, puis coche une liste ou crées-en une nouvelle. Tes listes sont rangées comme des étagères dans Mon espace.</p>"]
+ ]},
+ {"theme": "Critiques et propositions", "questions": [
+  ["Comment écrire une critique ?", "<p>En bas de la fiche d’un livre, partie « Critiques des lecteurs » : choisis une note, un pseudo et écris ton avis. Il est publié tout de suite. Reste bienveillante et ne dévoile pas la fin !</p>"],
+  ["Comment sont comptés les téléchargements ?", "<p>Chaque téléchargement (PDF, EPUB, Kindle, texte) ajoute 1 au compteur du livre, au maximum une fois par jour et par appareil, pour des chiffres honnêtes.</p>"],
+  ["Je peux proposer un livre ?", "<p>Oui ! Sur <a href=\"proposer-un-livre.html\">Proposer un livre</a>, indique le titre, l’auteur et l’année de sa mort : le site te dit tout de suite s’il est libre de droits. Tu suis ensuite la réponse dans « Mes propositions ».</p>"]
+ ]},
+ {"theme": "Le projet", "questions": [
+  ["Qui a créé Bouquilibre ?", "<p>Julie Potier, étudiante en BUT Qualité, Logistique Industrielle et Organisation. Bouquilibre est la petite sœur de <a href=\"https://potierbiblio-com.github.io/Bouquinote/\">Bouquinote</a>.</p>"],
+  ["Le site collecte-t-il mes données ?", "<p>Non. Pas de compte, pas de publicité, pas de cookie. Ton carnet reste sur ton appareil. Seuls les critiques et propositions que tu publies sont envoyés, avec le pseudo que tu choisis.</p>"]
+ ]}
+]

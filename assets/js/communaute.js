@@ -13,7 +13,6 @@
   const nombre = (n) => Number(n || 0).toLocaleString("fr-FR");
   const etoiles = (n) => "★★★★★".slice(0, Math.round(n)) + "☆☆☆☆☆".slice(0, 5 - Math.round(n));
   const dateFr = (t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-  const couv = (id) => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
   const ANNEE_LIMITE = new Date().getFullYear() - 71;
   const memo = (cle, def) => { try { return JSON.parse(localStorage.getItem(cle)) ?? def; } catch { return def; } };
   const garder = (cle, v) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* rien */ } };
@@ -193,16 +192,16 @@
       } catch { derniers.innerHTML = '<p class="vide">Les critiques ne sont pas disponibles pour le moment.</p>'; }
     } else derniers.innerHTML = '<p class="vide">Les critiques ne sont pas disponibles pour le moment.</p>';
 
-    const index = (await (await fetch(racine + "data/index-recherche.json")).json()).map(([id, titre, auteur, genre, sg, slug, lisible, pdf, siecle, pop]) =>
-      ({ id: String(id), titre, auteur, sg, slug, pop, pdf, cle: norm(titre + " " + auteur) }));
+    const index = (await (await fetch(racine + "data/index-recherche.json")).json()).map(([id, titre, auteur, genre, sg, slug, lisible, pdf, siecle, pop, resume, cover]) =>
+      ({ id: String(id), titre, auteur, sg, slug, pop, pdf, cover, cle: norm(titre + " " + auteur) }));
     const parId = new Map(index.map((l) => [l.id, l]));
     $$("[data-lien-critique]", derniers).forEach((a) => { const l = parId.get(a.dataset.lienCritique); if (l) a.href = `${racine}livre/${l.slug}.html#critiques`; });
     const champs = { q: $("[data-crit-q]"), tri: $("[data-crit-tri]"), miennes: $("[data-crit-miennes]"), avec: $("[data-crit-avec]") };
     let limite = 30;
     const carte = (l) => {
       const n = notes.get(l.id);
-      const attrs = `data-id="${l.id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur)}" data-lien="livre/${l.slug}.html"`;
-      return `<article class="carte-critique"><div class="carte-couv"><a href="${racine}livre/${l.slug}.html" tabindex="-1"><div class="couverture teinte-${l.id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}"><img src="${couv(l.id)}" alt="" loading="lazy" onerror="this.remove()"></div></a>
+      const attrs = `data-id="${l.id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur)}" data-lien="livre/${l.slug}.html" data-couv="${esc(l.cover || "")}"`;
+      return `<article class="carte-critique"><div class="carte-couv"><a href="${racine}livre/${l.slug}.html" tabindex="-1"><div class="couverture teinte-${l.id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}">${l.cover ? `<img src="${esc(l.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</div></a>
         <button class="coeur coeur-carte" data-favori ${attrs} aria-pressed="false" aria-label="Ajouter aux favoris"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg></button>
         <button class="ajout-liste ajout-carte" data-ajout-liste ${attrs}>✦ Liste</button></div>
         <div class="cc-texte"><h3>${esc(l.titre)}</h3><p class="carte-auteur">${esc(l.auteur)}</p>
@@ -273,6 +272,19 @@
       bouton.disabled = false;
     });
     afficherMes();
+  }
+
+  /* ---------- accueil : les plus aimés ---------- */
+  const aimes = $("[data-plus-aimes-grille]");
+  if (aimes && actif) {
+    lire("bql_notes?select=livre_id,nb,moyenne&order=moyenne.desc,nb.desc&limit=40").then(async (n) => {
+      const bons = n.filter((x) => Number(x.moyenne) >= 3.5).slice(0, 8);
+      if (!bons.length || !window.Bql) return;
+      const index = await window.Bql.chargerIndex();
+      const parId = new Map(index.map((l) => [l.id, l]));
+      const livres = bons.map((x) => parId.get(String(x.livre_id))).filter(Boolean);
+      if (livres.length) { aimes.innerHTML = livres.map(window.Bql.carte).join(""); window.majCoeurs?.(); compteurs(); }
+    }).catch(() => {});
   }
 
   window.Communaute = { compteurs };

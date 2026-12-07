@@ -708,3 +708,131 @@ mark.clignote{animation:clignote .5s 3}
 .admin-espace input { font: inherit; max-width: 100%; padding: .5rem; border: 1px solid var(--lilas-bord); border-radius: .4rem; }
 .admin-espace li { margin: .5rem 0; }
 .admin-espace li .bouton { margin-left: .55rem; }
+/* =================== v4 : cadres, couleurs, vedettes, auteurs, FAQ, fiche dans le lecteur =================== */
+/* chaque livre dans son cadre arrondi prune */
+.grille-livres{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:1.3rem;align-items:stretch}
+.carte-livre{background:#fff;border:2px solid var(--prune);border-radius:20px;padding:.8rem .8rem 1rem;box-shadow:0 4px 0 #e9b2cc;display:flex;flex-direction:column;height:100%;transition:transform .2s,box-shadow .2s}
+.carte-livre:hover{transform:translateY(-3px);box-shadow:0 7px 0 #e9b2cc}
+.carte-livre .carte-couv{margin-bottom:.7rem}
+.carte-livre .couverture{border-radius:4px 12px 12px 4px}
+.carte-corps{display:flex;flex-direction:column;gap:.3rem;flex:1}
+.carte-livre h3{margin:0;font-size:1rem;line-height:1.25;min-height:2.5em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.carte-livre .carte-auteur{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;min-height:1.4em}
+.pastilles-livre{display:flex;flex-wrap:wrap;gap:.3rem;min-height:1.5rem}
+.carte-compteur{margin:0;font-size:.8rem;color:var(--gris);min-height:1.2em}
+.carte-compteur b{color:var(--prune)}
+.carte-livre .etiquette{margin-top:auto;align-self:flex-start}
+.ligne-livre{border:2px solid var(--prune);border-radius:20px;background:#fff;box-shadow:0 4px 0 #e9b2cc;padding:1.1rem;height:100%;align-items:start}
+.ll-texte{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;height:100%}
+.ll-texte h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.1em}
+.ll-texte .tampons{min-height:76px;margin:.2rem 0}
+.ll-auteur,.ll-meta,.ll-compteur{margin:0}
+.ll-boutons{margin-top:auto;padding-top:.5rem}
+.liste-livres{align-items:stretch}
+.carte-critique{border:2px solid var(--prune);box-shadow:0 4px 0 #e9b2cc;height:100%}
+.cc-texte{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem}
+.cc-texte .lien-vague{margin-top:auto}
+.etagere,.ligne-fiche,.tuile{border:2px solid var(--prune)}
+
+/* intitulés : rouge, orange, jaune… */
+.pastille-intitule{display:inline-block;font:800 .66rem/1 "Manrope";text-transform:uppercase;letter-spacing:.04em;padding:.3rem .5rem;border-radius:99px;border:1.5px solid var(--trait);background:var(--fond);color:var(--trait)}
+.t-rouge{--fond:#fbd9d6;--trait:#c0392b}.t-orange{--fond:#fde2c8;--trait:#c2640f}.t-jaune{--fond:#fdf0b5;--trait:#9a7409}
+.t-rose{--fond:#fde3ee;--trait:#b8336e}.t-menthe{--fond:#dff2e6;--trait:#2e7a4d}
+
+/* une couleur par sous-genre (palette pastel du site) */
+.etiquette,.ll-rayon{--sg-fond:#f6e3ee;--sg-texte:#7a3560}
+.sg-0{--sg-fond:#e8dcf6;--sg-texte:#5b3a8c}.sg-1{--sg-fond:#d9ecf7;--sg-texte:#245a7a}.sg-2{--sg-fond:#dcf0e2;--sg-texte:#2b6b45}
+.sg-3{--sg-fond:#f7e4d2;--sg-texte:#8a4f1d}.sg-4{--sg-fond:#f9dbe7;--sg-texte:#9b2f63}.sg-5{--sg-fond:#e1e6fa;--sg-texte:#3a4a92}
+.sg-6{--sg-fond:#f1f0c9;--sg-texte:#6b6614}.sg-7{--sg-fond:#efd9f2;--sg-texte:#7d3a86}.sg-8{--sg-fond:#d6efec;--sg-texte:#1f6b63}
+.sg-9{--sg-fond:#f3e1e1;--sg-texte:#8d3b3b}.sg-10{--sg-fond:#e4eedb;--sg-texte:#4b6b2a}.sg-11{--sg-fond:#ece3d8;--sg-texte:#6b4e2e}
+.carte-livre .etiquette{background:var(--sg-fond);color:var(--sg-texte);border:1.5px solid var(--sg-texte)}
+.ll-rayon{background:var(--sg-fond);color:var(--sg-texte);border:1.5px solid var(--sg-texte)}
+
+/* accueil : vedettes */
+.vedette{border:2px solid var(--prune);border-radius:28px;padding:clamp(1rem,3vw,2rem);margin:2rem 0;box-shadow:0 6px 0 #e3cde6}
+.vedette-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem 1.2rem;margin-bottom:1.2rem}
+.vedette-tete h2{font-family:"Instrument Serif",serif;font-weight:400;font-size:clamp(2rem,4.5vw,3rem);margin:0;padding:.05em .5em;border-radius:14px;letter-spacing:-.02em}
+.vedette-tete p{margin:0;color:var(--gris);font-weight:600;flex:1}
+.v-rouge{background:#fdf1ef}.v-rouge h2{background:#fbd9d6;color:#9b2a1f}
+.v-orange{background:#fef5ec}.v-orange h2{background:#fde2c8;color:#9c4e0a}
+.v-jaune{background:#fffbe9}.v-jaune h2{background:#fdf0b5;color:#7a5c05}
+.v-coeur{background:#fff1f3}.v-coeur h2{background:#fcd3da;color:#b23a52}
+.coeur-titre{color:#e26a80}
+
+/* page auteurs */
+.cherche-auteur{display:flex;flex-direction:column;gap:.35rem;font-weight:800;color:#fff;max-width:420px;margin-top:1rem}
+.cherche-auteur input{font:600 1rem "Manrope";padding:.75rem 1.1rem;border-radius:99px;border:2px solid #fff}
+.cadre-vedettes{border:3px solid var(--prune);border-radius:32px;background:#fff8f3;padding:clamp(1rem,3vw,2.2rem);margin:2rem 0;box-shadow:0 8px 0 #e3cde6;background-image:radial-gradient(rgba(201,165,198,.35) 2px,transparent 2.5px);background-size:40px 40px}
+.grille-vedettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:1.2rem}
+.carte-auteur{display:flex;align-items:center;gap:.9rem;background:#fff;border:2px solid var(--prune);border-radius:20px;padding:.8rem 1rem;text-decoration:none;color:var(--encre);box-shadow:0 4px 0 #e9b2cc;transition:transform .2s}
+.carte-auteur:hover{transform:translateY(-3px) rotate(-.5deg)}
+.carte-auteur.grande{flex-wrap:wrap;padding:1.1rem}
+.ca-texte{display:flex;flex-direction:column;flex:1;min-width:0}
+.ca-texte b{font-family:"Instrument Serif",serif;font-weight:400;font-size:1.35rem;line-height:1.1}
+.carte-auteur.grande .ca-texte b{font-size:1.7rem}
+.ca-texte small{color:var(--gris);font-weight:600}
+.ca-texte em{font-style:normal;font-weight:800;font-size:.8rem;color:var(--prune-clair)}
+.ca-couvs{display:flex;gap:.4rem;width:100%;margin-top:.4rem}
+.mini-couv{flex:1;aspect-ratio:2/3;border-radius:3px 8px 8px 3px}
+.mini-couv::before{font-size:.75rem!important;inset:10% 8% auto 12%!important}
+.mini-couv::after{display:none}
+.mono{display:grid;place-items:center;flex:0 0 auto;width:54px;height:54px;border-radius:50%;font-family:"DynaPuff";font-weight:700;font-size:1.2rem;border:3px solid #fff;box-shadow:0 0 0 2px currentColor}
+.mono.grand{width:78px;height:78px;font-size:1.8rem}
+.mono-0{background:#fde3ee;color:#b8336e}.mono-1{background:#e1ecfb;color:#3a63a8}.mono-2{background:#dff2e6;color:#2e7a4d}.mono-3{background:#fdf0b5;color:#8a6a06}
+.mono-4{background:#ece2f7;color:#7b4ea8}.mono-5{background:#fde2c8;color:#a9560e}.mono-6{background:#d6efec;color:#1f6b63}.mono-7{background:#f3e1e1;color:#8d3b3b}
+.grille-auteurs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.8rem}
+.filtre-siecles{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+.filtre-siecles button{border:2px solid var(--prune);background:#fff;border-radius:99px;padding:.4rem .9rem;font:800 .85rem "Manrope";color:var(--prune-fonce);cursor:pointer}
+.filtre-siecles button.actif{background:var(--prune);color:#fff}
+.page-auteurs .alphabet{top:72px}
+
+/* FAQ */
+.faq-banniere{display:grid;grid-template-columns:1.2fr 1fr;gap:1.5rem;align-items:center;background:#4a1d3a;color:#fff;border-radius:32px;padding:clamp(1.4rem,4vw,3rem);margin:.5rem 0 1.5rem;border:3px solid var(--prune)}
+.faq-banniere h1{font-family:"DynaPuff";font-size:clamp(3rem,8vw,5.5rem);margin:.6rem 0;line-height:1}
+.faq-banniere h1 span{color:var(--rose-vif);display:inline-block;transform:rotate(12deg)}
+.faq-banniere p{font-size:1.1rem}
+.faq-collage{position:relative;height:clamp(220px,26vw,320px)}
+.faq-collage img{position:absolute;object-fit:cover;border:7px solid #fff;box-shadow:0 14px 28px -12px rgba(0,0,0,.5)}
+.faq-collage img:first-child{left:0;top:5%;width:62%;height:75%;transform:rotate(-5deg)}
+.faq-collage img:nth-child(2){right:0;bottom:0;width:48%;height:58%;transform:rotate(6deg)}
+.faq-collage .tampon-rond{position:absolute;right:6%;top:0;background:#fff6e8;color:var(--prune);border-color:var(--prune)}
+@media(max-width:760px){.faq-banniere{grid-template-columns:1fr}}
+.faq-theme{margin:2rem 0}
+.faq-q{background:#fff;border:2px solid var(--prune);border-radius:18px;margin:.7rem 0;box-shadow:0 3px 0 #e9b2cc}
+.faq-q summary{display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:1rem 1.3rem;font-weight:800;font-size:1.05rem;cursor:pointer;list-style:none}
+.faq-q summary::-webkit-details-marker{display:none}
+.faq-q summary i{font-style:normal;display:grid;place-items:center;flex:0 0 32px;height:32px;border-radius:50%;background:var(--rose-pale);color:var(--prune);font-size:1.3rem;transition:transform .2s}
+.faq-q[open] summary i{transform:rotate(45deg)}
+.faq-q div{padding:0 1.3rem 1rem;border-top:1.5px dashed var(--lilas-bord)}
+.faq-q div p{margin:.8rem 0 0}
+.faq-sommaire{position:sticky;top:76px;z-index:4;background:var(--rose);padding:.5rem 0}
+
+/* liens externes sur la fiche */
+.liens-externes{margin:2rem 0}
+.liens-externes h2{font-family:"Instrument Serif",serif;font-weight:400;font-size:2rem;margin:0 0 .8rem}
+.liens-externes div{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.8rem}
+.lien-externe{display:flex;flex-direction:column;gap:.2rem;background:#fff;border:2px solid var(--prune);border-radius:18px;padding:.9rem 1.1rem;text-decoration:none;color:var(--prune-fonce);box-shadow:0 3px 0 #e9b2cc}
+.lien-externe small{color:var(--gris);font-weight:600}
+
+/* fiche de lecture dans le lecteur : panneau à droite (ordinateur, tablette) ou en bas (téléphone) */
+.panneau-fiche{position:fixed;right:0;top:0;bottom:0;width:min(440px,100vw);z-index:72;background:#fffaf4;border-left:3px solid var(--prune);box-shadow:-12px 0 40px -12px rgba(74,29,58,.4);display:flex;flex-direction:column}
+.panneau-fiche .panneau-tete{padding:1rem 1.2rem;border-bottom:2px dashed var(--lilas-bord)}
+.pf-corps{flex:1;overflow:auto;padding:1rem 1.2rem 2rem;display:flex;flex-direction:column;gap:.8rem}
+.pf-corps label{display:flex;flex-direction:column;gap:.3rem;font-weight:800;font-size:.85rem}
+.pf-corps textarea,.pf-corps input,.pf-corps select{font:500 1rem "Manrope";border:2px solid var(--lilas-bord);border-radius:14px;padding:.55rem .75rem;background:#fff;width:100%}
+.pf-ligne{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.pf-journal{background:#fff;border:2px solid var(--lilas-bord);border-radius:14px;padding:.6rem .8rem}
+.pf-journal summary{font-weight:800;cursor:pointer}
+.pf-journal textarea{margin:.6rem 0}
+@media(min-width:1100px){.liseuse.fiche-ouverte .liseuse-texte{margin-right:460px;margin-left:auto}}
+@media(max-width:700px){
+  .panneau-fiche{top:auto;height:86vh;width:100vw;border-left:0;border-top:3px solid var(--prune);border-radius:26px 26px 0 0;box-shadow:0 -12px 40px -12px rgba(74,29,58,.45)}
+  .panneau-fiche .panneau-tete::before{content:"";position:absolute;left:50%;top:8px;width:46px;height:5px;border-radius:99px;background:var(--lilas-bord);transform:translateX(-50%)}
+  .panneau-notes{top:auto;height:80vh;width:100vw;border-radius:26px 26px 0 0}
+  .pf-ligne{grid-template-columns:1fr}
+}
+@media(min-width:701px) and (max-width:1099px){.panneau-fiche{width:min(420px,60vw)}}
+.carte-auteur.grande{align-items:center;align-content:flex-start}
+.mini-couv{flex:0 0 calc((100% - .8rem) / 3)}
+.tampon{overflow-wrap:normal;word-break:keep-all;hyphens:none}
+.tampons-grands .tampon{font-size:.6rem;letter-spacing:.02em}

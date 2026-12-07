@@ -40,6 +40,7 @@
     titre: el.dataset.titreLivre || "",
     auteur: el.dataset.auteurLivre || "",
     lien: el.dataset.lien || "",
+    ...(el.dataset.couv !== undefined ? { couv: el.dataset.couv } : {}),
   });
 
   const Carnet = {
@@ -48,9 +49,10 @@
     toast,
     uid,
     memoriserLivre(l) {
+      if (l && l.couv === undefined) delete l.couv;
       if (!l?.id) return;
       const avant = donnees.livres[l.id];
-      if (!avant || avant.titre !== l.titre || avant.lien !== l.lien) { donnees.livres[l.id] = { titre: l.titre, auteur: l.auteur, lien: l.lien }; sauver(); }
+      if (!avant || avant.titre !== l.titre || avant.lien !== l.lien || (l.couv !== undefined && avant.couv !== l.couv)) { donnees.livres[l.id] = { titre: l.titre, auteur: l.auteur, lien: l.lien, ...(l.couv !== undefined ? { couv: l.couv } : {}) }; sauver(); }
     },
     livre: (id) => donnees.livres[id] || { titre: "Livre " + id, auteur: "", lien: "" },
 
