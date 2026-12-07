@@ -17,7 +17,7 @@ from pathlib import Path
 SPARQL = "https://query.wikidata.org/sparql"
 
 REQUETE = """
-SELECT ?item ?itemLabel ?work ?auteur ?auteurLabel ?naiss ?mort ?ws ?f ?date ?genreLabel ?img ?frwiki ?sl
+SELECT ?item ?itemLabel ?work ?auteur ?auteurLabel ?naiss ?mort ?ws ?f ?date ?genreLabel ?img ?frwiki ?sl ?langue
        ?trad ?tradLabel ?tradMort ?illu ?illuMort ?pages WHERE {
   ?ws schema:about ?item ; schema:isPartOf <https://fr.wikisource.org/> .
   VALUES ?t { wd:Q3331189 wd:Q7725634 wd:Q47461344 wd:Q8261 wd:Q25379 wd:Q12106333 wd:Q1279564 }
@@ -35,6 +35,7 @@ SELECT ?item ?itemLabel ?work ?auteur ?auteurLabel ?naiss ?mort ?ws ?f ?date ?ge
   OPTIONAL { ?item wdt:P655 ?trad . OPTIONAL { ?trad wdt:P570 ?tradMort } }
   OPTIONAL { ?item wdt:P110 ?illu . OPTIONAL { ?illu wdt:P570 ?illuMort } }
   OPTIONAL { ?item wdt:P1104 ?pages }
+  OPTIONAL { ?item wdt:P629/wdt:P407 ?langue }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
 }
 """
@@ -79,7 +80,7 @@ def charger(telecharger, cache: Path) -> list[dict]:
     cache.mkdir(parents=True, exist_ok=True)
     lignes = []
     for t in TRANCHES:
-        f = cache / f"wikisource-{t[0]}-{t[1]}.json"
+        f = cache / f"wikisource-v2-{t[0]}-{t[1]}.json"
         if f.exists() and time.time() - f.stat().st_mtime < 6 * 86400:
             lignes += json.loads(f.read_text(encoding="utf-8"))
             continue
@@ -106,11 +107,14 @@ def regrouper(lignes: list[dict], annee_mort_max: int) -> tuple[list[dict], dict
                                      "auteurs": {}, "genres": set(), "traducteurs": {}, "illustrateurs": {},
                                      "ws": v.get("ws"), "fichiers": set(), "date": _annee(v.get("date")),
                                      "image": v.get("img"), "frwiki": v.get("frwiki"), "sl": int(v.get("sl") or 0),
-                                     "pages": int(float(v["pages"])) if v.get("pages") else None})
+                                     "pages": int(float(v["pages"])) if v.get("pages") else None,
+                                     "langues": set()})
         aq = _qid(v.get("auteur"))
         if aq:
             it["auteurs"][aq] = {"nom": v.get("auteurLabel", ""), "naissance": _annee(v.get("naiss")),
                                  "mort": _annee(v.get("mort")), "qid": aq}
+        if v.get("langue"):
+            it["langues"].add(_qid(v["langue"]))
         if v.get("genreLabel"):
             it["genres"].add(v["genreLabel"])
         if v.get("trad"):
@@ -142,6 +146,10 @@ def regrouper(lignes: list[dict], annee_mort_max: int) -> tuple[list[dict], dict
         morts = [a["mort"] for a in it["auteurs"].values()]
         if not morts or any(m is None or m > annee_mort_max for m in morts):
             rejeter("auteur mort il y a moins de 70 ans"); continue
+        traduit = bool(it["langues"]) and "Q150" not in it["langues"]
+        if traduit and not it["traducteurs"] and (it["date"] is None or it["date"] > 1880):
+            # traduction dont le traducteur n'est pas connu : on ne peut pas vérifier ses droits
+            rejeter("traduction au traducteur inconnu"); continue
         if any(t["mort"] is None or t["mort"] > annee_mort_max for t in it["traducteurs"].values()):
             rejeter("traducteur trop récent ou inconnu"); continue
         if any(m is not None and m > annee_mort_max for m in it["illustrateurs"].values()):
