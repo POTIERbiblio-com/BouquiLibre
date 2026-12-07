@@ -88,6 +88,7 @@
         const dl = $(".cpt-dl b", b); if (dl) dl.textContent = nombre(x.telechargements);
         const lu = $(".cpt-lu b", b); if (lu) lu.textContent = nombre(x.lectures);
         const n = notes.get(b.dataset.compteurLivre), zone = $(".cpt-note", b);
+        b.classList.toggle("zero", !Number(x.telechargements) && !n);
         if (zone) zone.innerHTML = n ? ` · <span class="etoiles-or">${etoiles(n.moyenne)}</span> ${String(n.moyenne).replace(".", ",")} (${n.nb})` : "";
       });
       totauxAuteur();
@@ -203,7 +204,7 @@
       const attrs = `data-id="${l.id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur)}" data-lien="livre/${l.slug}.html" data-couv="${esc(l.cover || "")}"`;
       return `<article class="carte-critique"><div class="carte-couv"><a href="${racine}livre/${l.slug}.html" tabindex="-1"><div class="couverture teinte-${l.id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}">${l.cover ? `<img src="${esc(l.cover)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</div></a>
         <button class="coeur coeur-carte" data-favori ${attrs} aria-pressed="false" aria-label="Ajouter aux favoris"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg></button>
-        <button class="ajout-liste ajout-carte" data-ajout-liste ${attrs}>✦ Liste</button></div>
+        <button class="ajout-liste ajout-carte" data-ajout-liste ${attrs} aria-label="Ajouter à une liste" title="Ajouter à une liste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7M18 14v8M14 18h8"/></svg></button></div>
         <div class="cc-texte"><h3>${esc(l.titre)}</h3><p class="carte-auteur">${esc(l.auteur)}</p>
         <p class="cc-note">${n ? `<span class="etoiles-or">${etoiles(n.moyenne)}</span> ${String(n.moyenne).replace(".", ",")} · ${n.nb} critique${n.nb > 1 ? "s" : ""}` : "À chroniquer"}</p>
         <a class="bouton-petit" href="${racine}livre/${l.slug}.html#critiques">Écrire ma critique</a>

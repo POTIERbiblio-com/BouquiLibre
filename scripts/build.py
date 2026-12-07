@@ -492,32 +492,32 @@ def boutons_carnet(l: dict, r: str, grand: bool = False) -> str:
                 f'<button class="ajout-liste" data-ajout-liste {a}>✦ Ajouter à une liste</button></div>')
     return (f'<button class="coeur coeur-carte" data-favori {a} aria-pressed="false" aria-label="Ajouter aux favoris">'
             f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.4 2.5.8-1.3 2.3-2.5 4.4-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg></button>'
-            f'<button class="ajout-liste ajout-carte" data-ajout-liste {a}>✦ Liste</button>')
+            f'<button class="ajout-liste ajout-carte" data-ajout-liste {a} aria-label="Ajouter à une liste" title="Ajouter à une liste">'
+            f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7M18 14v8M14 18h8"/></svg></button>')
 
 
 def carte_livre(l: dict, r: str, lisible: bool = False, *, ouvrir_pdf: bool = False) -> str:
+    """Carte de livre : couverture, titre, auteur, rayon et un seul intitulé, pour rester lisible."""
     auteur = ", ".join(l["auteurs"]) or "Anonyme"
     teinte = l["id"] % 6
-    badges = '<span class="badge-format">PDF · à lire ici</span>' if lisible else ""
-    if ouvrir_pdf:
-        badges = f'<a class="badge-format" href="{r}lire/{l["slug"]}.html#pdf" data-evenement="lire-pdf-{l["id"]}">Ouvrir le PDF</a>'
-    pastilles = "".join(f'<span class="pastille-intitule {c}">{e(t)}</span>' for c, t in badges_livre(l))
+    intitules = [b for b in badges_livre(l) if b[0] != "t-menthe"][:1]
+    intitule = "".join(f'<span class="pastille-intitule {c}">{e(t)}</span>' for c, t in intitules)
+    coin = ""
+    if lisible:
+        cible = f'{r}lire/{l["slug"]}.html' + ("#pdf" if ouvrir_pdf else "")
+        coin = f'<a class="coin-pdf" href="{cible}" data-evenement="lire-{l["id"]}" title="Lire ici">PDF</a>'
     return f"""<article class="carte-livre" data-pop="{l['populaire']}" data-titre="{e(slug(l['titre'], 40))}" data-auteur="{e(slug(l['auteurs'][0].split(' ')[-1] if l['auteurs'] else 'zz', 30))}"{' data-lisible' if lisible else ''}>
   <div class="carte-couv">
     <a href="{r}livre/{l['slug']}.html" class="carte-lien" tabindex="-1" aria-hidden="true">
-      <div class="couverture teinte-{teinte}" data-titre="{e(l['titre_court'])}" data-auteur="{e(auteur)}">
-        {img_couv(l)}
-      </div>
+      <div class="couverture teinte-{teinte}" data-titre="{e(l['titre_court'])}" data-auteur="{e(auteur)}">{img_couv(l)}</div>
     </a>
-    {boutons_carnet(l, r)}
+    {coin}
+    <div class="carte-actions">{boutons_carnet(l, r)}</div>
   </div>
-  <div class="carte-corps">
-    <a href="{r}livre/{l['slug']}.html" class="carte-lien"><h3>{e(l['titre_court'])}</h3></a>
-    <p class="carte-auteur">{e(auteur)}</p>
-    <div class="pastilles-livre">{pastilles}{badges}</div>
-    <p class="carte-compteur" data-compteur-livre="{l['id']}"><span class="cpt-dl">↓ <b>·</b></span><span class="cpt-note"></span></p>
-    <a class="etiquette sg-{SG_COULEUR[l['sous_genre']]}" href="{r}genre/{GENRES[l['genre']]['slug']}/{slug(l['sous_genre'])}.html">{e(l['sous_genre'])}</a>
-  </div>
+  <a href="{r}livre/{l['slug']}.html" class="carte-titre"><h3>{e(l['titre_court'])}</h3></a>
+  <p class="carte-auteur">{e(auteur)}</p>
+  <div class="carte-meta"><a class="etiquette sg-{SG_COULEUR[l['sous_genre']]}" href="{r}genre/{GENRES[l['genre']]['slug']}/{slug(l['sous_genre'])}.html">{e(l['sous_genre'])}</a>{intitule}</div>
+  <p class="carte-compteur zero" data-compteur-livre="{l['id']}"><span class="cpt-dl">↓ <b>·</b></span><span class="cpt-note"></span></p>
 </article>"""
 
 
@@ -1148,7 +1148,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
         dates = " – ".join(str(x) for x in (info.get("naissance"), info.get("mort")) if x)
         sc = siecle(lst[0])
         couvs = "".join(f'<span class="mini-couv couverture teinte-{x["id"] % 6}" data-titre="{e(x["titre_court"][:30])}">{img_couv(x)}</span>' for x in lst[:3]) if grande else ""
-        return (f'<a class="carte-auteur{" grande" if grande else ""}" href="auteur/{auteur_slug[a]}.html" data-siecle="{sc}" data-nom="{e(slug(a))}">'
+        return (f'<a class="vignette-auteur{" grande" if grande else ""}" href="auteur/{auteur_slug[a]}.html" data-siecle="{sc}" data-nom="{e(slug(a))}">'
                 f'{monogramme(a, "grand" if grande else "")}<span class="ca-texte"><b>{e(a)}</b><small>{e(dates) if dates else e(nom_siecle(sc))}</small>'
                 f'<em>{len(lst)} livre{"s" if len(lst) > 1 else ""}{" · " + str(sum(1 for x in lst if x["id"] in lisibles)) + " à lire ici" if any(x["id"] in lisibles for x in lst) else ""}</em></span>'
                 + (f'<span class="ca-couvs">{couvs}</span>' if couvs else "") + "</a>")
@@ -1352,11 +1352,11 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 </section>"""
 
     populaires = livres[:12]
-    lisibles_pop = [l for l in livres if l["id"] in lisibles][:8]
+    lisibles_pop = [l for l in livres if l["id"] in lisibles][:30]
     recherches = [l for l in livres if ctx["rang"].get(l["id"], 999) <= 100][:8]
     rares = [l for l in livres if ("t-orange", "Très rare") in badges_livre(l)]
-    rares = sorted(rares, key=lambda l: (l["couverture"] is None, l["id"] not in resumes, l["id"] % 97))[:8]
-    nouveautes = sorted((l for l in livres if l.get("nouveau")), key=lambda l: (-l["populaire"], l["titre"]))[:8]
+    rares = sorted(rares, key=lambda l: (l["couverture"] is None, l["id"] not in resumes, l["id"] % 97))[:30]
+    nouveautes = sorted((l for l in livres if l.get("nouveau")), key=lambda l: (l["couverture"] is None, -l["populaire"], l["titre"]))[:30]
 
     def bloc_vedette(classe: str, titre: str, sous_titre: str, lst: list, lien: str) -> str:
         if not lst:
@@ -1380,9 +1380,20 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
   <div><img src="assets/images/objets/fiches.svg" alt=""><b>{format(len(pdfs), ",").replace(",", chr(8239))}</b><span>PDF à lire ici</span></div>
   <div><b>0 €</b><a href="a-propos.html#droits">Voir les sources et les droits</a></div>
 </section>
+<section class="rayon" aria-labelledby="pour-toi-titre" data-pour-toi>
+  <div class="rayon-tete">
+    <div><h2 class="titre-rayon" id="pour-toi-titre">Sélectionnés pour toi</h2><p class="rayon-aide" data-pour-toi-aide>Mets des livres en favoris ou dans tes listes : la sélection s’adapte à tes goûts.</p></div>
+    <div class="carrousel-commandes">
+      <button class="bouton" type="button" data-defile="-1" aria-controls="pour-toi" aria-label="Livres précédents">←</button>
+      <button class="bouton" type="button" data-defile="1" aria-controls="pour-toi" aria-label="Livres suivants">→</button>
+    </div>
+  </div>
+  <div class="carrousel-livres" id="pour-toi" tabindex="0" aria-labelledby="pour-toi-titre">{"".join(carte_livre(l, "", l["id"] in lisibles) for l in livres[:12])}</div>
+</section>
+{carrousel("nouveautes", "Nouveautés", nouveautes, '<a class="voir-tout" href="recherche.html?nouveau=1">Tout voir ›</a>')}
 {carrousel("lire-ici", "Ouvre un livre en PDF", lisibles_pop, '<a class="voir-tout" href="recherche.html?pdf=1">Tous les PDF ›</a>') if lisibles_pop else ""}
 {carrousel("les-plus-lus", "Les plus lus", [])}
-{carrousel("recherches-livres", "Les livres les plus recherchés", [])}
+{carrousel("tres-rares", "Très rares", rares, '<a class="voir-tout" href="recherche.html?intitule=Tr%C3%A8s%20rare">Tout voir ›</a>')}
 <section class="comment">
   <h2 class="titre-rayon">Comment ça marche ?</h2>
   <div class="etapes">
@@ -1391,13 +1402,6 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
     <a href="mon-espace.html#surlignages"><img src="assets/images/decor/carnet-studieux.jpg" alt="" loading="lazy"><b>Surligne et prends des notes</b><span>Retrouve tes passages dans ton carnet.</span></a>
   </div>
 </section>
-<section class="rayon"><div class="rayon-tete"><h2 class="titre-rayon">Les genres</h2><a class="voir-tout" href="genres.html">Tous les genres ›</a></div>{grille_genres("")}</section>
-{bloc_vedette("v-rouge", "Très recherchés", "Les classiques que tout le monde lit en ce moment.", recherches, "recherche.html")}
-<section class="vedette v-coeur" data-plus-aimes><div class="vedette-tete"><h2><span class="coeur-titre">♥</span> Les plus aimés</h2><p>Les livres les mieux notés par les lecteurs de Bouquilibre.</p><a class="voir-tout" href="critiques.html">Toutes les critiques ›</a></div>
-<div class="grille-livres" data-plus-aimes-grille><p class="vide">Les premiers coups de cœur arrivent : lis un livre et donne ton avis dans les critiques !</p></div></section>
-{bloc_vedette("v-orange", "Très rares", "Des pépites méconnues, un seul livre de leur auteur ici.", rares, "recherche.html")}
-{bloc_vedette("v-jaune", "Nouveautés", f"Les derniers livres arrivés sur les étagères ({sum(1 for l in livres if l.get('nouveau'))} nouveautés).", nouveautes, "recherche.html?nouveau=1")}
-<section class="rayon" id="hasard-bloc"><div class="rayon-tete"><h2 class="titre-rayon">Un livre au hasard</h2><button class="bouton" id="hasard">Tirer un autre livre</button></div><div class="grille-livres" id="hasard-grille"></div></section>
 <section class="encart"><h2>Pourquoi « libre » ?</h2><p>Tous les livres d’ici sont dans le domaine public en France : leurs auteurs sont morts depuis plus de 70 ans. Tu peux les lire, les télécharger en PDF, les imprimer et les partager sans rien payer, en toute légalité. <a href="a-propos.html#droits">Voir comment c’est vérifié</a>.</p></section>"""
     site.ecrire("index.html", page("index.html", "Bouquilibre – Livres gratuits et libres de droits en français, en PDF",
                                    f"{len(livres)} livres en français libres de droits à lire en ligne ou télécharger gratuitement en PDF ou EPUB : romans, policiers, poésie, théâtre, contes. Surlignage, notes et fiches de lecture.",

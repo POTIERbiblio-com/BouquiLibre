@@ -88,7 +88,7 @@ class Construction(unittest.TestCase):
             accueil = (Path(d) / "index.html").read_text()
             self.assertNotIn("data-reprendre", accueil)
             self.assertIn("carrousel-livres", accueil)
-            self.assertIn("Ouvrir le PDF", accueil)
+            self.assertIn('class="coin-pdf"', accueil)
             self.assertTrue((Path(d) / "administration.html").exists())
             self.assertTrue((Path(d) / "sitemap.xml").exists())
             import gzip

@@ -33,25 +33,26 @@
     }
     return index;
   };
+  const LISTE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11M4 12h11M4 18h7M18 14v8M14 18h8"/></svg>';
+  const actionsCarte = (attrs) => `<div class="carte-actions"><button class="coeur coeur-carte" data-favori ${attrs} aria-pressed="false" aria-label="Ajouter aux favoris">${COEUR}</button><button class="ajout-liste ajout-carte" data-ajout-liste ${attrs} aria-label="Ajouter à une liste" title="Ajouter à une liste">${LISTE_SVG}</button></div>`;
   const carte = (l) => {
     const attrs = `data-id="${l.id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur || "Anonyme")}" data-lien="livre/${l.slug}.html" data-couv="${esc(l.cover || "")}"`;
+    const intitule = l.badges.filter((b) => b[0] !== "t-menthe").slice(0, 1).map(([c, t]) => `<span class="pastille-intitule ${c}">${esc(t)}</span>`).join("");
     return `<article class="carte-livre">
     <div class="carte-couv"><a class="carte-lien" href="${racine}livre/${l.slug}.html" tabindex="-1" aria-hidden="true">
       <div class="couverture teinte-${l.id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}">${imgCouv(l.id, l.cover)}</div></a>
-      <button class="coeur coeur-carte" data-favori ${attrs} aria-pressed="false" aria-label="Ajouter aux favoris">${COEUR}</button>
-      <button class="ajout-liste ajout-carte" data-ajout-liste ${attrs}>✦ Liste</button></div>
-    <div class="carte-corps">
-      <a class="carte-lien" href="${racine}livre/${l.slug}.html"><h3>${esc(l.titre)}</h3></a>
-      <p class="carte-auteur">${esc(l.auteur || "Anonyme")}</p>
-      <div class="pastilles-livre">${l.badges.map(([c, t]) => `<span class="pastille-intitule ${c}">${esc(t)}</span>`).join("")}</div>
-      <p class="carte-compteur" data-compteur-livre="${l.id}"><span class="cpt-dl">↓ <b>·</b></span><span class="cpt-note"></span></p>
-      <span class="etiquette sg-${l.coul}">${esc(l.sg)}</span>
-    </div></article>`;
+      ${l.lisible ? `<a class="coin-pdf" href="${racine}lire/${l.slug}.html" title="Lire ici">PDF</a>` : ""}
+      ${actionsCarte(attrs)}</div>
+    <a class="carte-titre" href="${racine}livre/${l.slug}.html"><h3>${esc(l.titre)}</h3></a>
+    <p class="carte-auteur">${esc(l.auteur || "Anonyme")}</p>
+    <div class="carte-meta"><span class="etiquette sg-${l.coul}">${esc(l.sg)}</span>${intitule}</div>
+    <p class="carte-compteur zero" data-compteur-livre="${l.id}"><span class="cpt-dl">↓ <b>·</b></span><span class="cpt-note"></span></p></article>`;
   };
   window.Bql = { chargerIndex: () => chargerIndex(), carte: (l) => carte(l) };
 
   /* ---------- page « Chercher un livre » ---------- */
   const q = $("#q");
+  if (q && innerWidth < 700) $(".filtres")?.removeAttribute("open"); // sur téléphone, les filtres se déplient à la demande
   if (q) {
     const champs = { g: $("#g"), sg: $("#sg"), siecle: $("#siecle"), intitule: $("#intitule"), source: $("#source"), tri: $("#tri"), pdf: $("#f-pdf"), ici: $("#f-ici"), fav: $("#f-favoris"), resume: $("#f-resume"), nouveau: $("#f-nouveau") };
     const res = $("#resultats"), nb = $("#nb"), plus = $("#plus");
@@ -60,6 +61,8 @@
     q.value = params.get("q") || "";
     if (params.get("genre")) champs.g.value = params.get("genre");
     if (params.get("nouveau")) champs.nouveau.checked = true;
+    if (params.get("pdf")) champs.pdf.checked = true;
+    if (params.get("intitule")) champs.intitule.value = params.get("intitule");
     const remplirSg = () => {
       const liste = champs.g.value ? genres[champs.g.value]?.sous_genres || [] : Object.values(genres).flatMap((g) => g.sous_genres);
       champs.sg.innerHTML = '<option value="">Tous les sous-genres</option>' + liste.map((s) => `<option>${esc(s)}</option>`).join("");
@@ -149,7 +152,7 @@
     if (!rayon) return;
     try {
       const parId = new Map((await chargerIndex()).map((l) => [l.id, l]));
-      const livres = ids.map((id) => parId.get(String(id))).filter(Boolean).slice(0, 12);
+      const livres = ids.map((id) => parId.get(String(id))).filter(Boolean).slice(0, 30);
       if (!livres.length) return;
       rayon.innerHTML = livres.map(carte).join("");
       rayon.closest("section").hidden = false;
@@ -158,10 +161,61 @@
       // Les autres rayons restent accessibles.
     }
   });
+  /* ---------- accueil : « Sélectionnés pour toi » ----------
+     Profil calculé sur l'appareil à partir des favoris, listes, lectures, fiches, surlignages et critiques.
+     Chaque livre aimé donne des points à son auteur, son sous-genre, son genre et son siècle ;
+     les livres proposés sont ceux qui cumulent le plus de points, sans ceux déjà dans le carnet. */
+  const pourToi = $("#pour-toi");
+  if (pourToi) selectionPerso();
+  async function selectionPerso() {
+    const d = C.donnees();
+    const poids = new Map();
+    const ajouter = (id, p) => poids.set(String(id), (poids.get(String(id)) || 0) + p);
+    Object.keys(d.favoris).forEach((id) => ajouter(id, 3));
+    Object.values(d.listes).forEach((l) => l.livres.forEach((id) => ajouter(id, 2)));
+    Object.entries(d.lectures).forEach(([id, x]) => ajouter(id, 1 + (x.pct || 0) / 50));
+    Object.entries(d.fiches).forEach(([id, f]) => ajouter(id, f.note ? (f.note - 2.5) : 1));
+    d.surlignages.forEach((x) => ajouter(x.livre, .2));
+    try { (JSON.parse(localStorage.getItem("bql-livres-critiques")) || []).forEach((id) => ajouter(id, 2)); } catch { /* rien */ }
+    const index = await chargerIndex();
+    const parId = new Map(index.map((l) => [l.id, l]));
+    const gouts = { auteur: new Map(), sg: new Map(), genre: new Map(), siecle: new Map() };
+    const noter = (m, k, p) => k && m.set(k, (m.get(k) || 0) + p);
+    let total = 0;
+    poids.forEach((p, id) => {
+      const l = parId.get(id); if (!l || p <= 0) return;
+      total += p;
+      l.auteur.split(", ").forEach((a) => noter(gouts.auteur, a, p * 3));
+      noter(gouts.sg, l.sg, p * 2); noter(gouts.genre, l.genre, p); noter(gouts.siecle, l.siecle, p * .5);
+    });
+    if (!total) return; // pas encore de goûts : on garde la sélection de départ
+    const deja = new Set(poids.keys());
+    const maxPop = Math.max(...index.map((l) => l.pop)) || 1;
+    const scores = index.filter((l) => !deja.has(l.id)).map((l) => {
+      let sc = (gouts.sg.get(l.sg) || 0) + (gouts.genre.get(l.genre) || 0) + (gouts.siecle.get(l.siecle) || 0)
+        + Math.max(0, ...l.auteur.split(", ").map((a) => gouts.auteur.get(a) || 0));
+      sc *= 1 + .6 * (l.pop / maxPop) + (l.cover ? .15 : 0) + (l.resume ? .1 : 0);
+      return [sc, l];
+    }).filter(([sc]) => sc > 0).sort((a, b) => b[0] - a[0]);
+    // de la variété : pas plus de 3 livres du même auteur
+    const parAuteur = new Map(), choix = [];
+    for (const [, l] of scores) {
+      const a = l.auteur; if ((parAuteur.get(a) || 0) >= 3) continue;
+      parAuteur.set(a, (parAuteur.get(a) || 0) + 1); choix.push(l);
+      if (choix.length >= 30) break;
+    }
+    if (!choix.length) return;
+    pourToi.innerHTML = choix.map(carte).join("");
+    const aide = $("[data-pour-toi-aide]");
+    const sgFavori = [...gouts.sg.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (aide) aide.textContent = `D’après tes favoris, tes listes et tes lectures${sgFavori ? ` (tu aimes : ${sgFavori.toLowerCase()})` : ""}.`;
+    window.majCoeurs?.(); window.Communaute?.compteurs();
+  }
+
   /* ---------- page Auteurs : recherche et époques ---------- */
   const chercheAuteur = $("[data-cherche-auteur]");
   if (chercheAuteur && document.body.classList.contains("page-auteurs")) {
-    const cartesA = $$(".lettre .carte-auteur");
+    const cartesA = $$(".lettre .vignette-auteur");
     let siecleA = "";
     const filtrerA = () => {
       const m = norm(chercheAuteur.value.trim()).replace(/\s+/g, "-");
@@ -171,7 +225,7 @@
         const ok = (!m || c.dataset.nom.includes(m)) && (!siecleA || (siecleA === "15" ? sc && sc <= 15 : String(sc) === siecleA));
         c.hidden = !ok; if (ok) n++;
       });
-      $$(".lettre").forEach((l) => { l.hidden = !$$(".carte-auteur:not([hidden])", l).length; });
+      $$(".lettre").forEach((l) => { l.hidden = !$$(".vignette-auteur:not([hidden])", l).length; });
       $("[data-compte-auteurs]").textContent = `${n} auteur${n > 1 ? "s" : ""}`;
       if (m) $(".lettre:not([hidden])")?.scrollIntoView({ behavior: "smooth", block: "start" });
     };
@@ -556,8 +610,8 @@
       const l = C.livre(id);
       const attrs = `data-id="${id}" data-titre-livre="${esc(l.titre)}" data-auteur-livre="${esc(l.auteur)}" data-lien="${esc(l.lien)}" data-couv="${esc(couv(id))}"`;
       return `<article class="carte-livre"><div class="carte-couv"><a class="carte-lien" href="${lienLivre(id)}" tabindex="-1"><div class="couverture teinte-${id % 6}" data-titre="${esc(l.titre)}" data-auteur="${esc(l.auteur)}">${imgCouv(id)}</div></a>
-        <button class="coeur coeur-carte" data-favori ${attrs} aria-pressed="false">${COEUR}</button><button class="ajout-liste ajout-carte" data-ajout-liste ${attrs}>✦ Liste</button></div>
-        <a class="carte-lien" href="${lienLivre(id)}"><h3>${esc(l.titre)}</h3></a><p class="carte-auteur">${esc(l.auteur)}</p></article>`;
+        ${actionsCarte(attrs)}</div>
+        <a class="carte-titre" href="${lienLivre(id)}"><h3>${esc(l.titre)}</h3></a><p class="carte-auteur">${esc(l.auteur)}</p></article>`;
     };
     const lienLecture = (id, hash = "") => racine + (C.livre(id).lien || "").replace(/^livre\//, "lire/") + hash;
     const itemSurlignage = (s) => `<div class="note-carte c-${s.couleur}">
