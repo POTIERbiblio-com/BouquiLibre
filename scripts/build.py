@@ -123,7 +123,16 @@ def lire_personne(morceau: str) -> tuple[dict, str]:
 
 def depuis_csv() -> list[dict]:
     """Catalogue CSV officiel de Gutenberg (mis à jour chaque jour)."""
-    brut = telecharger("https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz")
+    copie = ROOT / ".cache-textes" / "pg_catalog.csv"
+    try:
+        brut = telecharger("https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz", essais=5, delai=15)
+        copie.parent.mkdir(exist_ok=True)
+        copie.write_bytes(brut)
+    except RuntimeError as exc:
+        if not copie.exists():
+            raise
+        print(f"  catalogue Gutenberg indisponible ({exc}) : on reprend la dernière copie", flush=True)
+        brut = copie.read_bytes()
     lignes = csv.DictReader(io.StringIO(brut.decode("utf-8")))
     livres = []
     for l in lignes:
