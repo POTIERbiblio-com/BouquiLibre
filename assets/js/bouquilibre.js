@@ -760,5 +760,5 @@
   let invite = null;
   addEventListener("beforeinstallprompt", (ev) => { ev.preventDefault(); invite = ev; $$("[data-installer]").forEach((b) => { b.hidden = false; }); });
   document.addEventListener("click", (ev) => { if (ev.target.closest("[data-installer]") && invite) { invite.prompt(); invite = null; } });
-  if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register(racine + "sw.js").catch(() => {}));
+  if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register(racine + "sw.js", { updateViaCache: "none" }).catch(() => {}));
 })();
