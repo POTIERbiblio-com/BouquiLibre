@@ -939,20 +939,35 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
         cache_pdf.mkdir(exist_ok=True)
         (sortie / "pdf").mkdir(exist_ok=True)
         from enrichir import generer_pdf
+        # GitHub Pages refuse les sites de plus de 1 Go : budget pour les PDF, et nombre de nouveaux PDF limité par passage
+        budget = CONFIG.get("budget_pdf_mo", 550) * 1024 * 1024
+        max_nouveaux = CONFIG.get("nouveaux_pdf_par_passage", 600)
+        poids, nouveaux, hors_budget = 0, 0, 0
         for l in livres:
             if l["id"] not in lisibles:
                 continue
             f = cache_pdf / f"{l['id']}-compact.pdf"
             meta = f.with_suffix(".pages")
+            existe = f.exists() and meta.exists()
+            if not existe and nouveaux >= max_nouveaux:
+                continue
+            if poids >= budget:
+                hors_budget += 1
+                continue
             try:
-                if not f.exists() or not meta.exists():
+                if not existe:
+                    nouveaux += 1
                     nb = generer_pdf(f, l["titre"], ", ".join(l["auteurs"]) or "Anonyme", decoupes[l["id"]], f'{l["source_nom"]} · {l["source"]}')
                     meta.write_text(str(nb))
                 pdfs[l["id"]] = int(meta.read_text())
                 shutil.copy(f, sortie / "pdf" / f"{l['slug']}.pdf")
+                poids += f.stat().st_size
             except Exception as exc:
                 print(f"  PDF {l['id']} impossible : {exc}", flush=True)
-        print(f"  {len(pdfs)} PDF prêts", flush=True)
+        print(f"  {len(pdfs)} PDF prêts ({nouveaux} nouveaux, {poids / 1048576:.0f} Mo"
+              f"{f', {hors_budget} hors budget' if hors_budget else ''})", flush=True)
+        # un livre sans PDF (hors budget ou pas encore généré) n'est pas proposé à la lecture cette fois-ci
+        lisibles &= set(pdfs)
 
     rang = {l["id"]: i + 1 for i, l in enumerate(x for x in livres if x["populaire"] > 0)}
     CTX.clear()
