@@ -52,7 +52,7 @@ ANNEE_MORT_MAX = ANNEE - 71
 UA = {"User-Agent": "Bouquilibre/1.0 (+%s)" % SITE_URL}
 MIROIR_GUTENBERG = "https://gutenberg.pglaf.org/cache/epub"
 NB_CLASSIQUES = 300
-TAILLE_TEXTE_COMPLEMENTAIRE = 220 * 1024
+TAILLE_TEXTE_COMPLEMENTAIRE = 600 * 1024
 
 
 # ---------------------------------------------------------------- utilitaires
