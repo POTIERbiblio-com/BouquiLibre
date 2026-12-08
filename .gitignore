@@ -2,3 +2,4 @@ _site/
 .cache-textes/
 __pycache__/
 .cache-pdf/
+_pdf-releases/

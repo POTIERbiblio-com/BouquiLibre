@@ -23,6 +23,7 @@ import gzip
 import html
 import io
 import json
+import os
 import re
 import shutil
 import sys
@@ -45,6 +46,19 @@ from genres import GENRES, SCENES, SOUS_GENRES, classer  # noqa: E402
 
 CONFIG = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
 SITE_URL = CONFIG["site_url"].rstrip("/") + "/"
+DEPOT = CONFIG.get("depot", "POTIERbiblio-com/BouquiLibre")
+NB_PUBLICATIONS_PDF = 5   # les PDF qui ne tiennent pas sur le site vont dans 5 « releases » GitHub (1 000 fichiers maximum chacune)
+
+
+def etiquette_pdf(bid: int) -> str:
+    return f"pdf-{bid % NB_PUBLICATIONS_PDF}"
+
+
+def url_pdf(l: dict, r: str, absolue: bool = False) -> str:
+    """Le PDF est sur le site s'il tient dans le budget, sinon dans une release GitHub (téléchargement seulement)."""
+    if l["id"] in CTX.get("pdf_locaux", ()):
+        return (SITE_URL if absolue else r) + f"pdf/{l['slug']}.pdf"
+    return f"https://github.com/{DEPOT}/releases/download/{etiquette_pdf(l['id'])}/{l['slug']}.pdf"
 ANNEE = dt.date.today().year
 # En France, une œuvre entre dans le domaine public le 1er janvier qui suit
 # les 70 ans après la mort de l'auteur. En 2026 : auteurs morts en 1955 ou avant.
@@ -542,7 +556,7 @@ def badges_livre(l: dict, ctx: dict | None = None) -> list[tuple[str, str]]:
         b.append(("t-jaune", "Nouveauté"))
     if rang and 100 < rang <= 400 and l["id"] in ctx["resumes"]:
         b.append(("t-rose", "Incontournable"))
-    if l["id"] in ctx["pdfs"]:
+    if l["id"] in ctx["lisibles"]:
         b.append(("t-menthe", "À lire ici"))
     return b
 
@@ -644,7 +658,7 @@ def page_livre(l: dict, ctx: dict) -> str:
         lire = (f'<a class="gros-bouton gros-plein" href="{e(l["formats"]["html"])}" rel="noopener" data-evenement="lire-{l["id"]}">'
                 f'<img src="{r}assets/images/objets/livre-ouvert.svg" alt=""><span><b>Lire en ligne</b><small>Sur {e(l["source_nom"])}</small></span></a>')
     if pdf:
-        telech = (f'<a class="gros-bouton" href="{r}pdf/{l["slug"]}.pdf" download data-evenement="telecharger-pdf-{l["id"]}">'
+        telech = (f'<a class="gros-bouton" href="{e(url_pdf(l, r))}" download data-evenement="telecharger-pdf-{l["id"]}">'
                   f'<span class="fleche">↓</span><span><b>Télécharger le PDF</b><small>PDF · {pdf} pages</small></span></a>')
     elif l["formats"].get("pdf"):
         telech = (f'<a class="gros-bouton" href="{e(l["formats"]["pdf"])}" rel="noopener" data-evenement="telecharger-pdf-{l["id"]}">'
@@ -726,7 +740,7 @@ def page_livre(l: dict, ctx: dict) -> str:
          "workExample": [{"@type": "Book", "bookFormat": "https://schema.org/EBook", "encodingFormat": "application/epub+zip",
                           "url": l["formats"]["epub"]}]
                         + ([{"@type": "Book", "bookFormat": "https://schema.org/EBook", "encodingFormat": "application/pdf",
-                             "url": SITE_URL + f"pdf/{l['slug']}.pdf"}] if pdf else [])},
+                             "url": url_pdf(l, r, absolue=True)}] if pdf else [])},
         fil_jsonld(("Accueil", ""), ("Genres", "genres.html"), (g["nom"], f"genre/{g['slug']}.html"),
                    (l["sous_genre"], f"genre/{g['slug']}/{sg_slug}.html"), (l["titre_court"], f"livre/{l['slug']}.html")),
     ]
@@ -823,6 +837,7 @@ def page_liseuse(l: dict, ctx: dict) -> str:
     r = "../"
     chapitres = ctx["sommaires"].get(l["id"], [])
     pdf = ctx["pdfs"].get(l["id"])
+    pdf_ici = l["id"] in ctx.get("pdf_locaux", ())
     toc_html = "".join(f'<li><a href="#{c["ancre"]}">{e(c["titre"])}</a></li>' for c in chapitres[:300])
     a = attributs_livre(l, r)
     corps = f"""<div class="liseuse" data-livre="{l['id']}" {a}>
@@ -832,7 +847,7 @@ def page_liseuse(l: dict, ctx: dict) -> str:
     <div class="liseuse-outils">
       <div class="onglets-mode" role="tablist">
         <button role="tab" aria-selected="true" data-mode="texte">Texte</button>
-        {f'<button role="tab" aria-selected="false" data-mode="pdf">PDF</button>' if pdf else ''}
+        {f'<button role="tab" aria-selected="false" data-mode="pdf">PDF</button>' if pdf_ici else ''}
       </div>
       {"<details class='liseuse-toc'><summary>Sommaire</summary><ol>" + toc_html + "</ol></details>" if toc_html else ""}
       <button data-panneau="notes" aria-label="Mes surlignages et notes">✎ Mes notes</button>
@@ -840,7 +855,7 @@ def page_liseuse(l: dict, ctx: dict) -> str:
       <button data-taille="-1" aria-label="Réduire le texte">A−</button>
       <button data-taille="1" aria-label="Agrandir le texte">A+</button>
       <button data-theme-liseuse aria-label="Changer le fond">Fond</button>
-      {f'<a class="bouton-mini" href="{r}pdf/{l["slug"]}.pdf" download data-evenement="telecharger-pdf-{l["id"]}">↓ PDF</a>' if pdf else ''}
+      {f'<a class="bouton-mini" href="{e(url_pdf(l, r))}" download data-evenement="telecharger-pdf-{l["id"]}">↓ PDF</a>' if pdf else ''}
     </div>
     <div class="liseuse-progression"><span></span></div>
   </div>
@@ -896,7 +911,7 @@ def page_liseuse(l: dict, ctx: dict) -> str:
     </div>
     <p class="liseuse-fin">Fin. <a href="{r}livre/{l['slug']}.html">Retour à la fiche</a> · Texte issu de <a href="{e(l['source'])}" rel="noopener">{e(l['source_nom'])}</a>.</p>
   </article>
-  {f'<div class="liseuse-pdf" hidden data-pdf="{r}pdf/{l["slug"]}.pdf" data-pdfjs="{r}assets/js/pdfjs/"><div class="pdf-barre"><button data-zoom="-1" aria-label="Dézoomer">−</button><span class="pdf-page">…</span><button data-zoom="1" aria-label="Zoomer">+</button></div><div class="pdf-pages"></div><p class="aide-pdf">PDF mis en page par Bouquilibre · <a href="{r}pdf/{l["slug"]}.pdf" download>télécharger</a>. Les surlignages et notes se font dans le mode Texte.</p></div>' if pdf else ''}
+  {f'<div class="liseuse-pdf" hidden data-pdf="{r}pdf/{l["slug"]}.pdf" data-pdfjs="{r}assets/js/pdfjs/"><div class="pdf-barre"><button data-zoom="-1" aria-label="Dézoomer">−</button><span class="pdf-page">…</span><button data-zoom="1" aria-label="Zoomer">+</button></div><div class="pdf-pages"></div><p class="aide-pdf">PDF mis en page par Bouquilibre · <a href="{r}pdf/{l["slug"]}.pdf" download>télécharger</a>. Les surlignages et notes se font dans le mode Texte.</p></div>' if pdf_ici else ''}
 </div>"""
     return page(f"lire/{l['slug']}.html", f"Lire {l['titre_court']} en ligne – {', '.join(l['auteurs'])} | Bouquilibre",
                 f"Texte intégral de « {l['titre_court']} » à lire gratuitement en ligne, avec surlignage, notes, sommaire et reprise automatique.",
@@ -933,16 +948,33 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
     sommaires = {bid: sommaire(b) for bid, b in decoupes.items()}
 
     # ---------- PDF (générés une fois, mis en cache)
+    # GitHub Pages refuse les sites de plus de 1 Go. Les textes de la liseuse et une partie des PDF restent sur le site
+    # dans un budget ; tous les autres PDF sont publiés dans des releases GitHub (téléchargement).
     pdfs: dict[int, int] = {}
+    pdf_locaux: set[int] = set()
     cache_pdf = ROOT / ".cache-pdf"
+    if lisibles:
+        budget_lecture = CONFIG.get("budget_lecture_mo", 360) * 1048576
+        poids_lecture, gardes = 0, set()
+        for l in livres:
+            if l["id"] in lisibles:
+                poids = len(gzip.compress(blocs_en_html(decoupes[l["id"]]).encode("utf-8"), 6)) + 16000
+                if poids_lecture + poids > budget_lecture:
+                    continue
+                poids_lecture += poids
+                gardes.add(l["id"])
+        if len(gardes) < len(lisibles):
+            print(f"  {len(lisibles) - len(gardes)} textes hors budget de lecture", flush=True)
+        lisibles = gardes
     if faire_pdf and lisibles:
         cache_pdf.mkdir(exist_ok=True)
         (sortie / "pdf").mkdir(exist_ok=True)
         from enrichir import generer_pdf
-        # GitHub Pages refuse les sites de plus de 1 Go : budget pour les PDF, et nombre de nouveaux PDF limité par passage
-        budget = CONFIG.get("budget_pdf_mo", 550) * 1024 * 1024
+        budget_site = CONFIG.get("budget_pdf_site_mo", 150) * 1048576
         max_nouveaux = CONFIG.get("nouveaux_pdf_par_passage", 600)
-        poids, nouveaux, hors_budget = 0, 0, 0
+        a_publier = ROOT / "_pdf-releases"
+        shutil.rmtree(a_publier, ignore_errors=True)
+        poids_site, nouveaux = 0, 0
         for l in livres:
             if l["id"] not in lisibles:
                 continue
@@ -951,28 +983,29 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
             existe = f.exists() and meta.exists()
             if not existe and nouveaux >= max_nouveaux:
                 continue
-            if poids >= budget:
-                hors_budget += 1
-                continue
             try:
                 if not existe:
                     nouveaux += 1
                     nb = generer_pdf(f, l["titre"], ", ".join(l["auteurs"]) or "Anonyme", decoupes[l["id"]], f'{l["source_nom"]} · {l["source"]}')
                     meta.write_text(str(nb))
                 pdfs[l["id"]] = int(meta.read_text())
-                shutil.copy(f, sortie / "pdf" / f"{l['slug']}.pdf")
-                poids += f.stat().st_size
+                if poids_site + f.stat().st_size <= budget_site:
+                    shutil.copy(f, sortie / "pdf" / f"{l['slug']}.pdf")
+                    poids_site += f.stat().st_size
+                    pdf_locaux.add(l["id"])
+                else:
+                    dossier = a_publier / etiquette_pdf(l["id"])
+                    dossier.mkdir(parents=True, exist_ok=True)
+                    os.link(f, dossier / f"{l['slug']}.pdf")
             except Exception as exc:
                 print(f"  PDF {l['id']} impossible : {exc}", flush=True)
-        print(f"  {len(pdfs)} PDF prêts ({nouveaux} nouveaux, {poids / 1048576:.0f} Mo"
-              f"{f', {hors_budget} hors budget' if hors_budget else ''})", flush=True)
-        # un livre sans PDF (hors budget ou pas encore généré) n'est pas proposé à la lecture cette fois-ci
-        lisibles &= set(pdfs)
+        print(f"  {len(pdfs)} PDF prêts ({nouveaux} nouveaux) : {len(pdf_locaux)} sur le site ({poids_site / 1048576:.0f} Mo), "
+              f"{len(pdfs) - len(pdf_locaux)} en téléchargement via GitHub", flush=True)
 
     rang = {l["id"]: i + 1 for i, l in enumerate(x for x in livres if x["populaire"] > 0)}
     CTX.clear()
     ctx = CTX
-    ctx.update({"lisibles": lisibles, "pdfs": pdfs, "resumes": resumes, "sommaires": sommaires, "rang": rang, "bios": bios or {},
+    ctx.update({"lisibles": lisibles, "pdfs": pdfs, "pdf_locaux": pdf_locaux, "resumes": resumes, "sommaires": sommaires, "rang": rang, "bios": bios or {},
            "auteur_slug": auteur_slug, "par_genre": par_genre, "par_auteur": par_auteur})
 
     # ---------- pages livres et liseuses
@@ -1355,7 +1388,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
   <div><b>{len(livres)}</b><span>livres retenus</span></div>
   <div><b>{total_rejets}</b><span>livres écartés par prudence</span></div>
   <div><b>{len(par_auteur)}</b><span>auteurs</span></div>
-  <div><b>{len(pdfs)}</b><span>PDF à lire ici</span></div>
+  <div><b>{len(pdfs)}</b><span>livres en PDF</span></div>
 </div>
 {f"<p>Motifs d’exclusion lors de la dernière mise à jour :</p><ul>{lignes_rejets}</ul>" if lignes_rejets else ""}
 <h2>Les résumés</h2>
@@ -1375,14 +1408,14 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
     auteurs_vus = set()
     for l in livres:
         auteur = l["auteurs"][0]
-        if l["id"] in pdfs and auteur not in auteurs_vus:
+        if l["id"] in pdf_locaux and auteur not in auteurs_vus:
             lisibles_pop.append(l)
             auteurs_vus.add(auteur)
         if len(lisibles_pop) == 12:
             break
 
     def carrousel(identifiant, titre, selection, lien=""):
-        cartes = "".join(carte_livre(l, "", l["id"] in pdfs, ouvrir_pdf=identifiant == "lire-ici") for l in selection)
+        cartes = "".join(carte_livre(l, "", l["id"] in lisibles, ouvrir_pdf=identifiant == "lire-ici" and l["id"] in pdf_locaux) for l in selection)
         cacher = " hidden" if not selection else ""
         return f"""<section class="rayon" aria-labelledby="{identifiant}-titre"{cacher}>
   <div class="rayon-tete">
@@ -1421,7 +1454,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 <section class="chiffres chiffres-accueil" aria-label="La bibliothèque en chiffres">
   <div><img src="assets/images/objets/livre-ouvert.svg" alt=""><b>{format(len(livres), ",").replace(",", chr(8239))}</b><span>ouvrages</span></div>
   <div><img src="assets/images/icones/crayon.svg" alt=""><b>{format(len(par_auteur), ",").replace(",", chr(8239))}</b><span>auteurs</span></div>
-  <div><img src="assets/images/objets/fiches.svg" alt=""><b>{format(len(pdfs), ",").replace(",", chr(8239))}</b><span>PDF à lire ici</span></div>
+  <div><img src="assets/images/objets/fiches.svg" alt=""><b>{format(len(pdfs), ",").replace(",", chr(8239))}</b><span>livres en PDF</span></div>
   <div><b>0 €</b><a href="a-propos.html#droits">Voir les sources et les droits</a></div>
 </section>
 <section class="rayon" aria-labelledby="pour-toi-titre" data-pour-toi>

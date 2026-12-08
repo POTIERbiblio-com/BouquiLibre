@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -39,6 +39,27 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Construire le site
         run: python3 scripts/build.py
+      - name: Publier les PDF en téléchargement (releases GitHub)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d _pdf-releases ] || exit 0
+          for dossier in _pdf-releases/*/; do
+            tag=$(basename "$dossier")
+            gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "PDF Bouquilibre ($tag)" \
+              --notes "PDF de livres du domaine public mis en page par Bouquilibre. Téléchargement depuis le site." --latest=false
+            gh release view "$tag" --json assets -q '.assets[].name' | sort > deja.txt
+            ls "$dossier" | sort > tous.txt
+            comm -23 tous.txt deja.txt > manquants.txt
+            echo "$tag : $(wc -l < manquants.txt) PDF à envoyer"
+            split -l 50 manquants.txt lot-
+            for lot in lot-*; do
+              [ -s "$lot" ] || continue
+              (cd "$dossier" && xargs -a "../../$lot" gh release upload "$tag" -R "$GITHUB_REPOSITORY") || echo "::warning::envoi partiel pour $tag"
+              rm "$lot"
+            done
+          done
+          du -sh _site/* | sort -h | tail -6
       - name: Vérifier la taille de publication
         run: |
           taille=$(du -sb _site | cut -f1)

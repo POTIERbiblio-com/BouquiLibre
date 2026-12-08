@@ -8,6 +8,8 @@
   "supabase_cle": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJxa3hsbnlsd2FnbGJneG5zaXNqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1NjQ2MDcsImV4cCI6MjExMjE0MDYwN30.tfD8aQikMDAIpmUx51PSnIOLK0BSNfvbTY6RUUu6kh0",
   "nb_bios": 400,
   "nb_lisibles_wikisource": 0,
-  "budget_pdf_mo": 650,
-  "nouveaux_pdf_par_passage": 600
+  "nouveaux_pdf_par_passage": 1500,
+  "budget_lecture_mo": 360,
+  "budget_pdf_site_mo": 150,
+  "depot": "POTIERbiblio-com/BouquiLibre"
 }
