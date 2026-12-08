@@ -874,3 +874,50 @@ mark.clignote{animation:clignote .5s 3}
   .carrousel-commandes .bouton{display:none}
 }
 .page-accueil .rayon{margin:2rem 0}
+
+/* =================== questions des lecteurs =================== */
+.faq-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1rem}
+.cherche-faq{display:flex;flex-direction:column;gap:.3rem;font-weight:800;font-size:.85rem;max-width:460px;margin:0 0 .5rem}
+.cherche-faq input{font:600 1rem "Manrope";padding:.7rem 1rem;border-radius:99px;border:2px solid var(--lilas-bord)}
+.forum{background:#fff8f3;border:3px solid var(--prune);border-radius:28px;padding:clamp(1rem,3vw,2rem);margin:1.5rem 0 2.5rem;box-shadow:0 6px 0 #e3cde6}
+.forum-tete{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem}
+.forum-tete .titre-etiquette{margin:0}
+.form-question{background:#fff;border:2px solid var(--prune);border-radius:20px;padding:1.2rem;margin:1.2rem 0}
+.fq-grille{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.9rem}
+.fq-grille label{display:flex;flex-direction:column;gap:.3rem;font-weight:800;font-size:.88rem}
+.fq-grille small{font-weight:500;color:var(--gris)}
+.fq-grille .large{grid-column:1/-1}
+.fq-grille input,.fq-grille select,.fq-grille textarea,.form-reponse textarea,.form-reponse input{font:500 1rem "Manrope";border:2px solid var(--lilas-bord);border-radius:14px;padding:.6rem .8rem;background:#fff;width:100%}
+.fq-boutons{display:flex;gap:.6rem;flex-wrap:wrap}
+.forum-outils{display:flex;flex-wrap:wrap;gap:1rem;margin:1.2rem 0 .6rem}
+.forum-cats{margin:.4rem 0 .8rem}
+.forum-cats .puce{cursor:pointer;font:700 .9rem "Manrope"}
+.forum-cats .puce.actif{background:var(--prune);color:#fff;border-color:var(--prune)}
+.forum-liste{display:flex;flex-direction:column;gap:1rem}
+.question{display:grid;grid-template-columns:auto 1fr;gap:1rem;background:#fff;border:2px solid var(--prune);border-radius:20px;padding:1rem 1.2rem;box-shadow:0 3px 0 #e9b2cc}
+.vote{display:flex;flex-direction:column;align-items:center;gap:.15rem;width:58px;padding:.5rem 0;border:2px solid var(--lilas-bord);border-radius:16px;background:#fff;cursor:pointer;color:var(--prune-fonce);font:800 1rem "Manrope"}
+.vote svg{width:24px;height:24px;fill:none;stroke:var(--prune);stroke-width:2}
+.vote.actif{background:#fde3ee;border-color:#e26a8f}.vote.actif svg{fill:#e0528f;stroke:#c23d76}
+.petit-vote{flex-direction:row;width:auto;padding:.25rem .6rem;border-radius:99px;font-size:.85rem;gap:.35rem}
+.petit-vote svg{width:17px;height:17px}
+.q-corps{min-width:0}
+.q-meta{margin:0;font-size:.82rem;color:var(--gris);font-weight:700}
+.q-meta a{color:var(--prune)}
+.q-cat{display:inline-block;padding:.15rem .6rem;border-radius:99px;background:var(--lilas);color:var(--prune-fonce);border:1.5px solid var(--lilas-bord)}
+.c-livres{background:#fde3ee}.c-genres{background:#e1ecfb}.c-themes{background:#dff2e6}.c-auteurs{background:#fdf0b5}.c-conseils{background:#fde2c8}.c-site{background:#ece2f7}
+.question h3{font-family:"Instrument Serif",serif;font-weight:400;font-size:clamp(1.4rem,3vw,1.8rem);line-height:1.15;margin:.35rem 0}
+.q-details{margin:.2rem 0 .5rem;color:#4b3a44}
+.q-auteur{margin:.2rem 0;font-size:.82rem;color:var(--gris)}
+.reactions{display:flex;flex-wrap:wrap;gap:.35rem;margin:.6rem 0}
+.reaction{display:inline-flex;align-items:center;gap:.25rem;border:1.5px solid var(--lilas-bord);background:#fff;border-radius:99px;padding:.2rem .55rem;font-size:1rem;cursor:pointer}
+.reaction b{font:800 .78rem "Manrope";color:var(--prune-fonce)}
+.reaction.active{background:#fde3ee;border-color:#e26a8f}
+.q-ouvrir{border:0;background:var(--lilas);color:var(--prune-fonce);font:800 .9rem "Manrope";padding:.45rem .9rem;border-radius:99px;cursor:pointer}
+.reponses{margin-top:.8rem;border-top:1.5px dashed var(--lilas-bord);padding-top:.6rem;display:flex;flex-direction:column;gap:.6rem}
+.reponse{background:#fbf6fb;border-left:4px solid var(--lilas-bord);border-radius:10px;padding:.6rem .9rem}
+.reponse p{margin:.2rem 0}
+.form-reponse{display:flex;flex-direction:column;gap:.5rem}
+.form-reponse div{display:flex;gap:.5rem}.form-reponse input{flex:1}
+@media(max-width:600px){.question{grid-template-columns:1fr;padding:.9rem}.vote{flex-direction:row;width:auto;padding:.3rem .8rem;border-radius:99px;justify-self:start;gap:.4rem}.form-reponse div{flex-direction:column}}
+.question .vote{align-self:start}
+@media(max-width:600px){.forum-cats{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.4rem;scrollbar-width:none}.forum-cats .puce{flex:none}}

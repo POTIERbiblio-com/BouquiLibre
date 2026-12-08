@@ -464,6 +464,7 @@ def page(chemin: str, titre: str, description: str, corps: str, *, actif: str = 
 <script src="{r}assets/js/carnet.js?v={VERSION}"></script>
 <script src="{r}assets/js/bouquilibre.js?v={VERSION}" defer></script>
 <script src="{r}assets/js/communaute.js?v={VERSION}" defer></script>
+{f'<script src="{r}assets/js/forum.js?v={VERSION}" defer></script>' if chemin == "questions.html" else ""}
 {analytics()}
 </body>
 </html>
@@ -790,6 +791,7 @@ def page_livre(l: dict, ctx: dict) -> str:
   <section class="liens-carnet" id="carnet">
     <a class="lien-carnet lien-menthe" href="{r}mon-espace.html#fiche-{l['id']}"><img src="{r}assets/images/objets/fiches.svg" alt="">Ma fiche de lecture ↗</a>
     <a class="lien-carnet lien-lilas" href="{r}mon-espace.html#journal-{l['id']}"><img src="{r}assets/images/objets/journal.svg" alt="">Mon journal ↗</a>
+    <a class="lien-carnet lien-menthe" href="{r}questions.html?livre={l['id']}#communaute"><img src="{r}assets/images/objets/questions.svg" alt="">Poser une question ↗</a>
     <a class="lien-carnet lien-rose" href="{r}mon-espace.html#surlignages-{l['id']}"><img src="{r}assets/images/objets/surligneur.svg" alt="">Mes surlignages ↗</a>
   </section>
 </article>
@@ -1273,13 +1275,40 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
                                        "Tout savoir sur Bouquilibre : livres libres de droits, PDF, lecteur, surlignage, fiches de lecture, critiques et propositions.",
                                        f"""{fil("", ("Questions", None))}
 <header class="faq-banniere">
-  <div><span class="scene-etiquette">Le petit guide du lecteur</span><h1>Questions<span>?</span></h1><p>Tout ce qu’il faut savoir pour lire, annoter et partager sur Bouquilibre.</p>
-  <label class="cherche-auteur">Chercher une question<input type="search" placeholder="PDF, surlignage, droits…" data-cherche-faq></label></div>
+  <div><span class="scene-etiquette">Le petit guide du lecteur</span><h1>Questions<span>?</span></h1><p>Pose tes questions sur les livres, les genres et les thèmes : les lecteurs répondent, aiment et réagissent.</p>
+  <div class="faq-actions"><a class="bouton bouton-plein" href="#communaute">Voir les questions des lecteurs</a><a class="bouton" href="#guide">Le guide du site</a></div></div>
   <div class="faq-collage" aria-hidden="true"><img src="assets/images/decor/surprise-vintage.jpg" alt=""><img src="assets/images/decor/lunettes-retro.jpg" alt=""><span class="tampon-rond">On répond à tout ♡</span></div>
 </header>
+<section class="forum" id="communaute">
+  <div class="forum-tete">
+    <h2 class="titre-etiquette">Les questions des lecteurs</h2>
+    <button class="bouton bouton-plein" data-ouvrir-question>✎ Poser une question</button>
+  </div>
+  <form class="form-question" data-form-question hidden>
+    <div class="fq-grille">
+      <label class="large">Ta question *<input name="titre" required minlength="8" maxlength="200" placeholder="Ex. Par quel roman de Zola commencer ?"></label>
+      <label>Sujet<select name="categorie"><option value="livres">Un livre</option><option value="genres">Genres</option><option value="themes">Thèmes</option><option value="auteurs">Auteurs</option><option value="conseils">Conseils de lecture</option><option value="site">Le site</option><option value="general">Général</option></select></label>
+      <label class="fq-livre">Livre concerné <small>(facultatif)</small><input name="livre_recherche" placeholder="Tape un titre…" autocomplete="off" list="fq-livres"><datalist id="fq-livres"></datalist></label>
+      <label class="large">Plus de détails <small>(facultatif)</small><textarea name="details" rows="3" maxlength="2000" placeholder="Ce que tu cherches, ce que tu as déjà lu…"></textarea></label>
+      <label>Ton pseudo *<input name="pseudo" required minlength="2" maxlength="40" placeholder="Ex. Julie"></label>
+    </div>
+    <p class="petit">Ta question est publique. Reste bienveillante : pas de données personnelles, pas de spoiler sans prévenir.</p>
+    <div class="fq-boutons"><button class="bouton bouton-plein">Publier ma question</button><button type="button" class="bouton" data-fermer-question>Annuler</button></div>
+  </form>
+  <div class="forum-outils">
+    <label class="champ-rayon">Chercher<input type="search" placeholder="Un mot, un livre, un auteur…" data-forum-q></label>
+    <label class="champ-rayon">Trier par<select data-forum-tri><option value="likes">Les plus aimées</option><option value="recentes">Les plus récentes</option><option value="commentees">Les plus commentées</option><option value="actives">Dernière activité</option><option value="sans">Sans réponse</option></select></label>
+  </div>
+  <div class="puces forum-cats"><button class="puce actif" data-cat="">Tout</button><button class="puce" data-cat="livres">Un livre</button><button class="puce" data-cat="genres">Genres</button><button class="puce" data-cat="themes">Thèmes</button><button class="puce" data-cat="auteurs">Auteurs</button><button class="puce" data-cat="conseils">Conseils de lecture</button><button class="puce" data-cat="site">Le site</button><button class="puce" data-cat="general">Général</button><button class="puce" data-cat="miennes">Mes questions</button></div>
+  <p class="resultat-nb" data-forum-nb></p>
+  <div class="forum-liste" data-forum-liste><p class="vide">Chargement des questions…</p></div>
+  <div class="plus"><button class="bouton bouton-plein" data-forum-plus hidden>Voir plus de questions</button></div>
+</section>
+<h2 class="titre-rayon" id="guide">Le petit guide de Bouquilibre</h2>
+<label class="cherche-faq">Chercher dans le guide<input type="search" placeholder="PDF, surlignage, droits…" data-cherche-faq></label>
 <nav class="puces faq-sommaire">{"".join(f'<a class="puce" href="#{slug(t["theme"])}">{e(t["theme"])}</a>' for t in faq)}</nav>
 {faq_html}
-<section class="encart"><h2>Ta question n’est pas là ?</h2><p>Propose un livre ou laisse un message avec <a href="proposer-un-livre.html">le formulaire de proposition</a> : on lit tout.</p></section>""",
+<section class="encart"><h2>Ta question n’est pas là ?</h2><p>Pose-la aux autres lecteurs <a href="#communaute">juste au-dessus</a>, ou propose un livre avec <a href="proposer-un-livre.html">le formulaire de proposition</a>.</p></section>""",
                                        actif="questions.html", classe="page-faq", jsonld=faq_ld))
 
     # ---------- mon espace
@@ -1554,7 +1583,7 @@ def main():
                 print(f"  texte {bid} ignoré : {exc}", flush=True)
             return None
 
-        ids = [l["id"] for l in sorted(livres, key=lambda l: l["id"] not in classiques)]
+        ids = [l["id"] for l in sorted(livres, key=lambda l: l["id"] not in classiques) if l["source_nom"] == "Projet Gutenberg"]
         with ThreadPoolExecutor(max_workers=3) as pool:
             for i in range(0, len(ids), 24):
                 if len(textes) >= a.nb_lisibles:
