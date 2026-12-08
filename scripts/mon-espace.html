@@ -8,6 +8,26 @@
   <img class="espace-droite" src="assets/images/stickers/bn-assise-livres.webp" alt="">
 </header>
 
+<section class="espace-compte" id="compte" data-compte-hors hidden>
+  <div class="ec-intro">
+    <h2 class="titre-rayon">Ton espace t’attend</h2>
+    <p>Connecte-toi ou crée ton compte gratuit pour garder tes favoris, tes listes, tes surlignages, tes notes, tes fiches et tes journaux. Ils sont liés à ton adresse e-mail : tu les retrouves sur ton téléphone comme sur ton ordinateur, et quand tu te déconnectes, plus personne n’y a accès sur cet appareil.</p>
+  </div>
+  <div class="ec-boite">
+    <div class="ec-onglets" role="tablist"><button role="tab" aria-selected="true" data-onglet-compte="connexion">Se connecter</button><button role="tab" aria-selected="false" data-onglet-compte="creation">Créer un compte</button></div>
+    <form class="ec-form" data-form-compte>
+      <label>Adresse e-mail<input type="email" name="email" required autocomplete="email" placeholder="toi@exemple.fr"></label>
+      <label>Mot de passe<input type="password" name="mdp" required minlength="6" autocomplete="current-password" placeholder="6 caractères minimum"></label>
+      <label class="ec-confirmer" hidden>Confirme le mot de passe<input type="password" name="mdp2" minlength="6" autocomplete="new-password"></label>
+      <button class="bouton bouton-plein" data-valider-compte>Se connecter</button>
+      <button type="button" class="lien-bouton" data-oublie>Mot de passe oublié ?</button>
+      <p class="ec-message" data-message-compte role="status"></p>
+    </form>
+  </div>
+</section>
+<div class="espace-barre-compte" data-compte-dans hidden><span>Connectée : <b data-email-compte></b></span><button class="bouton" data-deconnexion>Se déconnecter</button></div>
+
+<div data-espace-contenu>
 <div class="espace-accueil" data-vue="accueil">
   <section class="tuiles-bloc">
     <h2 class="titre-rayon">Mon carnet</h2>
@@ -135,3 +155,4 @@
     <p class="petit">L’import ajoute les éléments du fichier à ton carnet actuel, sans rien effacer.</p>
   </div>
 </section>
+</div>

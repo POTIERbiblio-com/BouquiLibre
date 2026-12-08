@@ -417,6 +417,7 @@
     const historique = [];
     const selectionEnSurlignages = (couleur) => {
       const sel = getSelection();
+      if (!sel.isCollapsed && !window.Compte.exiger("garder tes surlignages")) { sel.removeAllRanges(); return []; }
       if (!sel.rangeCount || sel.isCollapsed) return [];
       const r = sel.getRangeAt(0);
       const p1 = paragraphe(r.startContainer), p2 = paragraphe(r.endContainer);
@@ -430,7 +431,8 @@
         const fin = i === i2 ? decalage(p, r.endContainer, r.endOffset) : p.textContent.length;
         const extrait = p.textContent.slice(debut, fin).trim();
         if (fin - debut < 1 || !extrait) continue;
-        crees.push(C.ajouterSurlignage({ livre: livre.id, p: Number(p.dataset.p), debut, fin, texte: extrait, couleur }));
+        const cree = C.ajouterSurlignage({ livre: livre.id, p: Number(p.dataset.p), debut, fin, texte: extrait, couleur });
+        if (cree) crees.push(cree);
       }
       sel.removeAllRanges();
       crees.forEach((s) => historique.push({ type: "ajout", s }));
@@ -555,7 +557,7 @@
         $$("[data-pf]", pf).forEach((c) => { c.value = f[c.dataset.pf] || ""; });
         $$("[data-pf-etoiles] [data-etoile]", pf).forEach((b) => b.classList.toggle("actif", Number(b.dataset.etoile) <= (f.note || 0)));
       };
-      const ouvrirFiche = () => { panneau.hidden = true; pf.hidden = false; remplir(); L.classList.add("fiche-ouverte"); if (!C.fiche(livre.id).statut) { C.enregistrerFiche(livre.id, { statut: "En cours", debut: new Date().toISOString().slice(0, 10) }); remplir(); } };
+      const ouvrirFiche = () => { if (!window.Compte.exiger("remplir ta fiche de lecture")) return; panneau.hidden = true; pf.hidden = false; remplir(); L.classList.add("fiche-ouverte"); if (!C.fiche(livre.id).statut) { C.enregistrerFiche(livre.id, { statut: "En cours", debut: new Date().toISOString().slice(0, 10) }); remplir(); } };
       const fermerFiche = () => { pf.hidden = true; L.classList.remove("fiche-ouverte"); };
       $("[data-panneau=fiche]", L).addEventListener("click", () => (pf.hidden ? ouvrirFiche() : fermerFiche()));
       $("[data-fermer-fiche]", pf).addEventListener("click", fermerFiche);
@@ -603,6 +605,54 @@
   if (document.body.classList.contains("page-espace")) initEspace();
 
   function initEspace() {
+    const K = window.Compte;
+    const hors = $("[data-compte-hors]"), dans = $("[data-compte-dans]"), contenu = $("[data-espace-contenu]");
+    const params = new URLSearchParams(location.search);
+    const retour = params.get("retour");
+    if (!K.connecte()) {
+      hors.hidden = false; contenu.hidden = true;
+      $$(".espace-actions a").forEach((x) => { x.hidden = true; });
+      const form = $("[data-form-compte]", hors), msg = $("[data-message-compte]", hors);
+      let mode = "connexion";
+      const choisir = (m) => {
+        mode = m;
+        $$("[data-onglet-compte]", hors).forEach((b) => b.setAttribute("aria-selected", b.dataset.ongletCompte === m));
+        $(".ec-confirmer", form).hidden = m !== "creation";
+        form.mdp2.required = m === "creation";
+        form.mdp.autocomplete = m === "creation" ? "new-password" : "current-password";
+        $("[data-valider-compte]", form).textContent = m === "creation" ? "Créer mon compte" : "Se connecter";
+        $("[data-oublie]", form).hidden = m === "creation";
+        msg.textContent = "";
+      };
+      $$("[data-onglet-compte]", hors).forEach((b) => b.addEventListener("click", () => choisir(b.dataset.ongletCompte)));
+      if (params.get("creer")) choisir("creation");
+      const apres = () => { location.href = retour && retour.startsWith("/") ? retour : location.pathname; };
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        msg.className = "ec-message"; msg.textContent = "Un instant…";
+        const bouton = $("[data-valider-compte]", form); bouton.disabled = true;
+        try {
+          if (mode === "creation") {
+            if (form.mdp.value !== form.mdp2.value) throw new Error("Les deux mots de passe ne sont pas identiques.");
+            const r = await K.inscrire(form.email.value.trim(), form.mdp.value);
+            if (r === "connecte") return apres();
+            msg.className = "ec-message ok"; msg.textContent = "Compte créé ! Ouvre le lien reçu par e-mail pour l’activer, puis connecte-toi.";
+            choisir("connexion");
+          } else { await K.connecter(form.email.value.trim(), form.mdp.value); return apres(); }
+        } catch (e) { msg.className = "ec-message erreur"; msg.textContent = e.message; }
+        bouton.disabled = false;
+      });
+      $("[data-oublie]", form).addEventListener("click", async () => {
+        if (!form.email.value.trim()) { msg.className = "ec-message erreur"; msg.textContent = "Écris d’abord ton adresse e-mail."; form.email.focus(); return; }
+        try { await K.oublie(form.email.value.trim()); msg.className = "ec-message ok"; msg.textContent = "Si un compte existe, un lien pour changer de mot de passe vient de partir."; }
+        catch (e) { msg.className = "ec-message erreur"; msg.textContent = e.message; }
+      });
+      return;
+    }
+    dans.hidden = false;
+    $("[data-email-compte]", dans).textContent = K.email();
+    $("[data-deconnexion]", dans).addEventListener("click", () => K.deconnecter());
+    addEventListener("bql-carnet-synchro", () => { try { rendre(); } catch { /* rien */ } });
     const vues = $$("[data-vue]");
     const D = () => C.donnees();
     const lienLivre = (id) => racine + (C.livre(id).lien || "recherche.html");

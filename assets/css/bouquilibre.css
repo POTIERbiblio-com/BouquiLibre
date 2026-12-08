@@ -921,3 +921,27 @@ mark.clignote{animation:clignote .5s 3}
 @media(max-width:600px){.question{grid-template-columns:1fr;padding:.9rem}.vote{flex-direction:row;width:auto;padding:.3rem .8rem;border-radius:99px;justify-self:start;gap:.4rem}.form-reponse div{flex-direction:column}}
 .question .vote{align-self:start}
 @media(max-width:600px){.forum-cats{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.4rem;scrollbar-width:none}.forum-cats .puce{flex:none}}
+/* critiques : bouton « Liste » lisible (au lieu d'un rond vide) */
+.carte-critique .ajout-carte{display:flex;align-items:center;justify-content:center;gap:.3rem;font-size:.78rem;width:110px;height:auto}
+.carte-critique .ajout-carte svg{width:16px;height:16px;flex:none;fill:none;stroke:var(--prune);stroke-width:2.2;stroke-linecap:round}
+.carte-critique .ajout-carte::after{content:"Ajouter à ma liste";white-space:nowrap;font-size:.68rem}
+.carte-critique .ajout-carte{padding:.35rem .4rem}
+
+/* =================== compte =================== */
+.espace-compte{display:grid;grid-template-columns:1fr minmax(300px,440px);gap:2rem;align-items:center;margin:1.5rem 0 3rem}
+@media(max-width:760px){.espace-compte{grid-template-columns:1fr}}
+.ec-intro p{font-size:1.05rem;line-height:1.6}
+.ec-boite{background:#fff;border:3px solid var(--prune);border-radius:26px;padding:1.4rem;box-shadow:0 6px 0 #e3cde6}
+.ec-onglets{display:grid;grid-template-columns:1fr 1fr;background:var(--lilas);border-radius:99px;padding:4px;margin-bottom:1.1rem}
+.ec-onglets button{border:0;background:none;font:800 .95rem "Manrope";padding:.6rem;border-radius:99px;cursor:pointer;color:var(--prune-fonce)}
+.ec-onglets button[aria-selected="true"]{background:var(--prune);color:#fff}
+.ec-form{display:flex;flex-direction:column;gap:.8rem}
+.ec-form label{display:flex;flex-direction:column;gap:.3rem;font-weight:800;font-size:.88rem}
+.ec-form input{font:500 1rem "Manrope";border:2px solid var(--lilas-bord);border-radius:14px;padding:.7rem .9rem}
+.ec-message{margin:0;font-weight:700;min-height:1.2em}.ec-message.erreur{color:#b3261e}.ec-message.ok{color:#2f7a4f}
+.espace-barre-compte{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.8rem;background:var(--lilas);border:2px solid var(--lilas-bord);border-radius:99px;padding:.5rem .6rem .5rem 1.2rem;margin:1rem 0 1.5rem}
+.fenetre-compte{position:fixed;inset:0;z-index:200;background:rgba(40,12,32,.55);display:grid;place-items:center;padding:1rem}
+.fc-boite{position:relative;background:#fff8f3;border:3px solid var(--prune);border-radius:26px;padding:1.6rem;max-width:440px;text-align:center;box-shadow:0 8px 0 #e3cde6}
+.fc-boite img{width:64px}.fc-boite h2{font-family:"Instrument Serif",serif;font-weight:400;font-size:1.8rem;margin:.4rem 0}
+.fc-boutons{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;margin-top:1rem}
+.fc-fermer{position:absolute;top:.6rem;right:.8rem;border:0;background:none;font-size:1.8rem;cursor:pointer;color:var(--prune)}

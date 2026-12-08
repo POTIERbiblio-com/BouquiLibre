@@ -1079,7 +1079,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
     <span class="scene-etiquette">{e(etiquette)}</span>
     <div class="nuage"><h1>{e(sg)}</h1></div>
     <p class="scene-description">{e(description)}</p>
-    <p class="scene-compte"><b>{len(lst)}</b> livre{'s' if len(lst) > 1 else ''}{f" · <b>{nb_lisibles}</b> en PDF à lire ici" if nb_lisibles else ""}</p>
+    <p class="scene-compte"><b>{len(lst)}</b> livre{'s' if len(lst) > 1 else ''}{f" · <b>{nb_lisibles}</b> à lire ici" if nb_lisibles else ""}</p>
     <a class="bouton bouton-plein" href="#livres-du-rayon">Ouvrir le rayon ↓</a>
   </div>
   <div class="scene-collage" aria-hidden="true">
@@ -1416,7 +1416,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
   <div><b>{len(livres)}</b><span>livres retenus</span></div>
   <div><b>{total_rejets}</b><span>livres écartés par prudence</span></div>
   <div><b>{len(par_auteur)}</b><span>auteurs</span></div>
-  <div><b>{len(pdfs)}</b><span>livres en PDF</span></div>
+  <div><b>{len(lisibles)}</b><span>livres à lire ici</span></div>
 </div>
 {f"<p>Motifs d’exclusion lors de la dernière mise à jour :</p><ul>{lignes_rejets}</ul>" if lignes_rejets else ""}
 <h2>Les résumés</h2>
@@ -1482,7 +1482,7 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
 <section class="chiffres chiffres-accueil" aria-label="La bibliothèque en chiffres">
   <div><img src="assets/images/objets/livre-ouvert.svg" alt=""><b>{format(len(livres), ",").replace(",", chr(8239))}</b><span>ouvrages</span></div>
   <div><img src="assets/images/icones/crayon.svg" alt=""><b>{format(len(par_auteur), ",").replace(",", chr(8239))}</b><span>auteurs</span></div>
-  <div><img src="assets/images/objets/fiches.svg" alt=""><b>{format(len(pdfs), ",").replace(",", chr(8239))}</b><span>livres en PDF</span></div>
+  <div><img src="assets/images/objets/fiches.svg" alt=""><b>{format(len(lisibles), ",").replace(",", chr(8239))}</b><span>livres à lire ici</span></div>
   <div><b>0 €</b><a href="a-propos.html#droits">Voir les sources et les droits</a></div>
 </section>
 <section class="rayon" aria-labelledby="pour-toi-titre" data-pour-toi>
