@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 3 * * 1"   # chaque lundi : mise à jour du catalogue
+    - cron: "17 3 * * *"   # chaque nuit : catalogue, nouveaux PDF et suite des envois
   workflow_dispatch:
 
 permissions:
@@ -38,26 +38,34 @@ jobs:
       - name: Tests
         run: python3 -m unittest discover -s tests -v
       - name: Construire le site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/build.py
       - name: Publier les PDF en téléchargement (releases GitHub)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # GitHub limite les créations (environ 80 par minute, 500 par heure) : envoi lent et plafonné,
+          # la suite part au passage suivant. Le site ne met un lien que vers les PDF déjà envoyés.
           [ -d _pdf-releases ] || exit 0
+          reste=350
           for dossier in _pdf-releases/*/; do
             tag=$(basename "$dossier")
             gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "PDF Bouquilibre ($tag)" \
               --notes "PDF de livres du domaine public mis en page par Bouquilibre. Téléchargement depuis le site." --latest=false
-            gh release view "$tag" --json assets -q '.assets[].name' | sort > deja.txt
-            ls "$dossier" | sort > tous.txt
-            comm -23 tous.txt deja.txt > manquants.txt
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases/tags/$tag" -q '.id' > id.txt
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$(cat id.txt)/assets?per_page=100" -q '.[].name' | sort > deja.txt
+            ls "$dossier" | sort | comm -23 - deja.txt > manquants.txt
             echo "$tag : $(wc -l < manquants.txt) PDF à envoyer"
-            split -l 50 manquants.txt lot-
-            for lot in lot-*; do
-              [ -s "$lot" ] || continue
-              (cd "$dossier" && xargs -a "../../$lot" gh release upload "$tag" -R "$GITHUB_REPOSITORY") || echo "::warning::envoi partiel pour $tag"
-              rm "$lot"
-            done
+            while read -r f && [ "$reste" -gt 0 ]; do
+              if gh release upload "$tag" "$dossier$f" -R "$GITHUB_REPOSITORY" >/dev/null 2>err.txt; then
+                reste=$((reste - 1)); sleep 1
+              elif grep -q "rate limit" err.txt; then
+                echo "::warning::limite de GitHub atteinte, la suite au prochain passage"; reste=0
+              else
+                echo "::warning::$tag/$f : $(head -c 200 err.txt)"
+              fi
+            done < manquants.txt
           done
           du -sh _site/* | sort -h | tail -6
       - name: Vérifier la taille de publication

@@ -54,6 +54,27 @@ def etiquette_pdf(bid: int) -> str:
     return f"pdf-{bid % NB_PUBLICATIONS_PDF}"
 
 
+def pdf_publies() -> set[str] | None:
+    """Noms « étiquette/fichier.pdf » déjà envoyés dans les releases GitHub (None si l'API ne répond pas)."""
+    jeton = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    entetes = {"Accept": "application/vnd.github+json"} | ({"Authorization": f"Bearer {jeton}"} if jeton else {})
+    api = f"https://api.github.com/repos/{DEPOT}/releases"
+    try:
+        noms = set()
+        for rel in json.loads(telecharger(f"{api}?per_page=100", essais=2, entetes=entetes)):
+            if not rel["tag_name"].startswith("pdf-"):
+                continue
+            for page in range(1, 20):
+                lot = json.loads(telecharger(f"{api}/{rel['id']}/assets?per_page=100&page={page}", essais=2, entetes=entetes))
+                noms |= {f"{rel['tag_name']}/{x['name']}" for x in lot if x.get("state") == "uploaded"}
+                if len(lot) < 100:
+                    break
+        return noms
+    except (RuntimeError, ValueError, KeyError) as exc:
+        print(f"  liste des PDF publiés indisponible : {exc}", flush=True)
+        return None
+
+
 def url_pdf(l: dict, r: str, absolue: bool = False) -> str:
     """Le PDF est sur le site s'il tient dans le budget, sinon dans une release GitHub (téléchargement seulement)."""
     if l["id"] in CTX.get("pdf_locaux", ()):
@@ -919,7 +940,7 @@ def page_liseuse(l: dict, ctx: dict) -> str:
 
 
 def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie: Path,
-               resumes: dict | None = None, faire_pdf: bool = True, bios: dict | None = None):
+               resumes: dict | None = None, faire_pdf: bool = True, bios: dict | None = None, verifier_pdf: bool = False):
     resumes = resumes or {}
     if sortie.exists():
         shutil.rmtree(sortie)
@@ -974,7 +995,8 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
         max_nouveaux = CONFIG.get("nouveaux_pdf_par_passage", 600)
         a_publier = ROOT / "_pdf-releases"
         shutil.rmtree(a_publier, ignore_errors=True)
-        poids_site, nouveaux = 0, 0
+        poids_site, nouveaux, en_attente = 0, 0, 0
+        publies = pdf_publies() if verifier_pdf else None
         for l in livres:
             if l["id"] not in lisibles:
                 continue
@@ -988,8 +1010,9 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
                     nouveaux += 1
                     nb = generer_pdf(f, l["titre"], ", ".join(l["auteurs"]) or "Anonyme", decoupes[l["id"]], f'{l["source_nom"]} · {l["source"]}')
                     meta.write_text(str(nb))
-                pdfs[l["id"]] = int(meta.read_text())
+                nb_pages = int(meta.read_text())
                 if poids_site + f.stat().st_size <= budget_site:
+                    pdfs[l["id"]] = nb_pages
                     shutil.copy(f, sortie / "pdf" / f"{l['slug']}.pdf")
                     poids_site += f.stat().st_size
                     pdf_locaux.add(l["id"])
@@ -997,10 +1020,15 @@ def construire(livres: list[dict], rejets: dict, textes: dict[int, str], sortie:
                     dossier = a_publier / etiquette_pdf(l["id"])
                     dossier.mkdir(parents=True, exist_ok=True)
                     os.link(f, dossier / f"{l['slug']}.pdf")
+                    # on ne met le lien que si le fichier est déjà en ligne (envoi étalé sur plusieurs passages)
+                    if publies is None or f"{etiquette_pdf(l['id'])}/{l['slug']}.pdf" in publies:
+                        pdfs[l["id"]] = nb_pages
+                    else:
+                        en_attente += 1
             except Exception as exc:
                 print(f"  PDF {l['id']} impossible : {exc}", flush=True)
         print(f"  {len(pdfs)} PDF prêts ({nouveaux} nouveaux) : {len(pdf_locaux)} sur le site ({poids_site / 1048576:.0f} Mo), "
-              f"{len(pdfs) - len(pdf_locaux)} en téléchargement via GitHub", flush=True)
+              f"{len(pdfs) - len(pdf_locaux)} en téléchargement via GitHub, {en_attente} en attente d'envoi", flush=True)
 
     rang = {l["id"]: i + 1 for i, l in enumerate(x for x in livres if x["populaire"] > 0)}
     CTX.clear()
@@ -1688,7 +1716,8 @@ def main():
     print(f"  {len(bios)} biographies", flush=True)
 
     print("4/5 Pages et PDF…", flush=True)
-    stats, nb_pages = construire(livres, rejets, textes, Path(a.sortie), resumes, faire_pdf=not a.sans_pdf, bios=bios)
+    stats, nb_pages = construire(livres, rejets, textes, Path(a.sortie), resumes, faire_pdf=not a.sans_pdf, bios=bios,
+                                  verifier_pdf=not (a.fixture or a.offline))
     print(f"5/5 Terminé : {nb_pages} pages, {stats}", flush=True)
 
 
